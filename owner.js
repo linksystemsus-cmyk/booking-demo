@@ -1,4 +1,5 @@
 'use strict';
+if(window.top!==window.self){document.body.textContent='Open the editor directly.';throw new Error('framed')}
 const DEMO=slugify(new URLSearchParams(location.search).get('demo')||'');
 let store=DEMO?null:load(),tab='leads',filter='All';
 const app=document.getElementById('app');

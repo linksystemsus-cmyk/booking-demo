@@ -79,7 +79,7 @@ function clean(c){
  const cal=c.calendar||{};
  return {ownerLink:c.ownerLink!==false,name:S(c.name,b.name,60),logo:/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(c.logo)?c.logo:'',showDemo:c.showDemo!==false,multi:!!c.multi,
  colors:Object.fromEntries(COLORS.map(([k,,d])=>[k,/^#[0-9a-f]{6}$/i.test((c.colors||{})[k])?c.colors[k]:d])),
- fonts:{heading:FONTS[(c.fonts||{}).heading]?c.fonts.heading:'System',body:FONTS[(c.fonts||{}).body]?c.fonts.body:'System'},
+ fonts:{heading:Object.hasOwn(FONTS,(c.fonts||{}).heading)?c.fonts.heading:'System',body:Object.hasOwn(FONTS,(c.fonts||{}).body)?c.fonts.body:'System'},
  texts:Object.fromEntries(Object.entries(c.texts||{}).filter(([k])=>k in DEF_TEXT).map(([k,v])=>[k,S(v,'',400)])),
  services:arr(c.services).map(s=>({id:id(s.id),name:S(s.name),desc:S(s.desc),price:S(s.price,'',30),shape:s.shape==='square'?'square':'rect',w:int(s.w,2,6,3),h:int(s.h,2,8,3)})),
  sizes:arr(c.sizes).map(s=>({id:id(s.id),name:S(s.name),prices:map(s.prices)})),
