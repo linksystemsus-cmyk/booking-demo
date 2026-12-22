@@ -1,0 +1,1 @@
+{"id": "example", "c": {"name": "Example Shop", "texts": {"tagline": "Made-up sample demo"}, "colors": {"button": "#7c3aed", "accent": "#7c3aed"}, "services": [{"id": "s1", "name": "Service one", "desc": "Short description", "price": "50", "w": 3, "h": 3}, {"id": "s2", "name": "Service two", "desc": "Short description", "price": "80-100", "w": 3, "h": 3}]}}
