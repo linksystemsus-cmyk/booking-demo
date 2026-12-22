@@ -1,14 +1,19 @@
 'use strict';
 (async()=>{
 const app=document.getElementById('app');
-const preview=new URLSearchParams(location.search).has('preview');
+const params=new URLSearchParams(location.search),preview=params.has('preview');
+const demo=slugify(params.get('b')||'');
 let shared=null,store,brand,cfg,leads;
-if(location.hash.startsWith('#s=')){
+if(demo&&!preview){
+ try{const r=await fetch('demos/'+demo+'.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw r.status;const p=await r.json();shared={id:demo,cfg:clean(p.c)}}
+ catch(e){app.append(h('p',{class:'pad'},e===404?'This demo is not online yet. Try again in a minute or two.':'This demo could not load. Check your connection and reload.'));return}
+}
+else if(location.hash.startsWith('#s=')){
  try{const p=await unpack(location.hash.slice(3));shared={id:String(p.id||'x').replace(/\W/g,'').slice(0,40),cfg:clean(p.c)}}
  catch(e){app.append(h('p',{class:'pad'},'This demo link is incomplete or damaged. Ask for it again.'));return}
 }
 function refresh(){
- if(shared){cfg=shared.cfg;try{leads=JSON.parse(localStorage.getItem('ls-shared-'+shared.id))||[]}catch(e){leads=[]}}
+ if(shared){cfg=shared.cfg;leads=sharedLeads(shared.id,cfg)}
  else{store=load();brand=activeBrand(store);cfg=clean(preview?brand.draft:brand.published);leads=brand.leads}
  theme(cfg);document.title=cfg.name+' | Book';
 }
@@ -43,7 +48,7 @@ function field(label,key,type,req,store_,auto){
 }
 function question(q){
  if(q.type==='choice'||q.type==='yesno'){
-  const s=h('select',{required:q.required},h('option',{value:''},'Choose'),(q.type==='yesno'?['Yes','No']:q.options.filter(Boolean)).map(o=>h('option',{value:o},o)));
+  const s=h('select',{required:q.required},h('option',{value:''},T(cfg,'choose')),(q.type==='yesno'?[['Yes',T(cfg,'yes')],['No',T(cfg,'no')]]:q.options.filter(Boolean).map(o=>[o,o])).map(([v,t])=>h('option',{value:v},t)));
   s.value=sel.answers[q.id]||'';s.addEventListener('change',()=>sel.answers[q.id]=s.value);
   return h('label',{},h('span',{},q.label+(q.required?' *':'')),s);
  }
@@ -54,21 +59,21 @@ function details(){
   h('div',{class:'summary'},h('div',{},chosen().map(s=>s.name).join(', ')),h('div',{},niceDate(sel.date)+' at '+niceTime(sel.time))));
 }
 function problem(k){
- if(k==='service'&&!chosen().length)return 'Pick a service to continue.';
- if(k==='size'&&!sel.size)return 'Pick one to continue.';
- if(k==='time'&&!sel.time)return 'Pick a time to continue.';
+ if(k==='service'&&!chosen().length)return T(cfg,'errService');
+ if(k==='size'&&!sel.size)return T(cfg,'errSize');
+ if(k==='time'&&!sel.time)return T(cfg,'errTime');
  if(k==='details'){
-  if(!(sel.info.name||'').trim())return 'Add your name.';
-  if((sel.info.phone||'').replace(/\D/g,'').length<10)return 'Add a 10 digit phone number.';
-  if(sel.info.email&&!/^\S+@\S+\.\S+$/.test(sel.info.email))return 'Check the email address.';
-  const q=cfg.questions.find(q=>q.required&&!(sel.answers[q.id]||'').trim());if(q)return 'Answer: '+q.label;
+  if(!(sel.info.name||'').trim())return T(cfg,'errName');
+  if((sel.info.phone||'').replace(/\D/g,'').length<10)return T(cfg,'errPhone');
+  if(sel.info.email&&!/^\S+@\S+\.\S+$/.test(sel.info.email))return T(cfg,'errEmail');
+  const q=cfg.questions.find(q=>q.required&&!(sel.answers[q.id]||'').trim());if(q)return T(cfg,'errAnswer')+' '+q.label;
  }
  return '';
 }
 function submit(){
  refresh();
  const dur=cfg.calendar.duration;
- if(!slots(cfg,leads,sel.date).includes(sel.time)){step=steps().indexOf('time');sel.time='';error='That time was just taken. Pick another.';return render()}
+ if(!slots(cfg,leads,sel.date).includes(sel.time)){step=steps().indexOf('time');sel.time='';error=T(cfg,'errTaken');return render()}
  if(!preview){
   const z=cfg.sizes.find(x=>x.id===sel.size),i=sel.info;
   const lead={id:uid(),name:i.name.trim(),phone:i.phone.trim(),email:(i.email||'').trim(),ig:(i.ig||'').trim().replace(/^@/,''),
@@ -86,7 +91,7 @@ function render(){
  const head=h('header',{},cfg.showDemo&&T(cfg,'demoLabel')&&h('div',{class:'demo'},T(cfg,'demoLabel')),
   h('div',{class:'brand'},cfg.logo&&h('img',{src:cfg.logo,alt:''}),h('span',{},cfg.name)),h('h1',{},T(cfg,'tagline')),h('p',{},T(cfg,'intro')));
  let body,bar=null;
- if(done)body=h('section',{class:'done'},h('h2',{},T(cfg,'doneTitle')),h('p',{},T(cfg,'doneBody')),h('p',{},niceDate(sel.date)+' at '+niceTime(sel.time)+' (waiting for approval)'),h('p',{},T(cfg,'estimate')+': '+estimate(cfg,sel)),h('p',{class:'muted'},T(cfg,'estimateNote')),
+ if(done)body=h('section',{class:'done'},h('h2',{},T(cfg,'doneTitle')),h('p',{},T(cfg,'doneBody')),h('p',{},niceDate(sel.date)+' at '+niceTime(sel.time)+' ('+T(cfg,'waiting')+')'),h('p',{},T(cfg,'estimate')+': '+estimate(cfg,sel)),h('p',{class:'muted'},T(cfg,'estimateNote')),
   preview?h('p',{class:'muted'},'Preview only. Nothing was saved.'):shared&&h('p',{class:'muted'},'This is a demo. The request stays on this device and is not sent to anyone.'),
   h('button',{class:'primary',onclick:()=>{reset();render()}},T(cfg,'again')));
  else{
@@ -101,7 +106,7 @@ function render(){
     h('div',{class:'row'},step>0&&h('button',{type:'button',class:'ghost',onclick:()=>{step--;error='';render()}},T(cfg,'back')),h('button',{type:'submit',class:'primary'},T(cfg,k==='details'?'request':'next')))));
   body=form;
  }
- app.replaceChildren(head,body,h('footer',{},T(cfg,'footer')));scrollTo(0,y);
+ app.replaceChildren(head,body,h('footer',{},T(cfg,'footer'),demo&&shared&&cfg.ownerLink&&h('p',{},h('a',{class:'button',href:'owner.html?demo='+demo},T(cfg,'ownerView')))));scrollTo(0,y);
 }
 refresh();reset();render();
 addEventListener('storage',()=>{if(!shared&&!done){refresh();render()}});

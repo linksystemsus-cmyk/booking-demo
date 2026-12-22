@@ -24,11 +24,18 @@ const TEXTS=[
 ['doneTitle','Confirmation heading','Request received'],
 ['doneBody','Confirmation message','Nothing is confirmed until {business} approves it.'],
 ['again','Start over button','Book another'],
-['footer','Footer line','Add your address, hours or policy here.']];
+['footer','Footer line','Add your address, hours or policy here.'],
+['choose','Dropdown placeholder','Choose'],['yes','Yes answer','Yes'],['no','No answer','No'],
+['waiting','Waiting for approval note','waiting for approval'],
+['errService','Message: no service picked','Pick a service to continue.'],['errSize','Message: no size picked','Pick one to continue.'],['errTime','Message: no time picked','Pick a time to continue.'],
+['errName','Message: no name','Add your name.'],['errPhone','Message: bad phone','Add a 10 digit phone number.'],['errEmail','Message: bad email','Check the email address.'],['errAnswer','Message: question missed','Please answer:'],
+['errTaken','Message: time just taken','That time was just taken. Pick another.'],['ownerView','Demo link: owner view button','See the owner view']];
 const DEF_TEXT=Object.fromEntries(TEXTS.map(t=>[t[0],t[2]]));
 const COLORS=[['bg','Background','#fbf6ec'],['text','Text','#173331'],['box','Boxes','#ffffff'],['button','Buttons','#0f766e'],['buttonText','Button text','#ffffff'],['accent','Highlight','#14897e']];
 const FONTS={'System':'system-ui,-apple-system,sans-serif','Classic serif':'Georgia,serif','Inter':"'Inter',sans-serif",'Poppins':"'Poppins',sans-serif",'Nunito':"'Nunito',sans-serif",'Montserrat':"'Montserrat',sans-serif",'Oswald':"'Oswald',sans-serif",'Lora':"'Lora',serif",'Playfair Display':"'Playfair Display',serif"};
 const STATUSES=['Open','Replied','Booked','Closed'];
+const slugify=s=>String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f']/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
+const siteBase=()=>location.href.split(/[?#]/)[0].replace(/[^/]*$/,'');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clone=o=>JSON.parse(JSON.stringify(o));
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -42,7 +49,7 @@ const hhmm=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart
 const niceTime=t=>{if(!t)return'';const n=toMin(t),h=Math.floor(n/60),m=n%60;return((h%12)||12)+':'+String(m).padStart(2,'0')+(h<12?' AM':' PM')};
 
 function blankConfig(name){
- return {name:name||'Your Business',logo:'',showDemo:true,multi:false,
+ return {name:name||'Your Business',logo:'',showDemo:true,ownerLink:true,multi:false,
  colors:Object.fromEntries(COLORS.map(c=>[c[0],c[2]])),fonts:{heading:'System',body:'System'},texts:{},
  services:[{id:'s1',name:'Service one',desc:'Short description',price:'50',shape:'rect',w:3,h:3},{id:'s2',name:'Service two',desc:'Short description',price:'80-100',shape:'rect',w:3,h:3}],
  sizes:[{id:'z1',name:'Small',prices:{}},{id:'z2',name:'Medium',prices:{s1:'60',s2:'100-120'}},{id:'z3',name:'Large',prices:{s1:'75',s2:'130-150'}}],
@@ -56,6 +63,9 @@ function sampleLeads(){
  return [L('Avery',1,'Open',6,null,'Service one','$50'),L('Blair',2,'Open',11,5,'Service two','$80-100'),L('Casey',3,'Open',2,null,'Service one','$60'),L('Devon',4,'Replied',8,3,'Service two','$100-120'),L('Emery',5,'Booked',9,6,'Service one','$75')];
 }
 function newBrand(name){const c=blankConfig(name);return {id:uid(),published:c,draft:clone(c),history:[],leads:sampleLeads()}}
+/* sample leads on a sent demo use that business's own service names */
+function demoLeads(c){return sampleLeads().map((l,i)=>{const s=c.services[i%Math.max(1,c.services.length)];return s?{...l,id:'sample'+i,service:s.name,quote:money(range(s.price))||l.quote}:l})}
+const sharedLeads=(id,c)=>{try{const v=JSON.parse(localStorage.getItem('ls-shared-'+id));if(Array.isArray(v))return v}catch(e){}return demoLeads(c)};
 
 /* Everything from storage, a file or a shared link passes through here */
 function clean(c){
@@ -67,7 +77,7 @@ function clean(c){
  const int=(v,lo,hi,d)=>{v=Math.round(Number(v));return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
  const time=(v,d)=>/^\d\d:\d\d$/.test(v)?v:d;
  const cal=c.calendar||{};
- return {name:S(c.name,b.name,60),logo:/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(c.logo)?c.logo:'',showDemo:c.showDemo!==false,multi:!!c.multi,
+ return {ownerLink:c.ownerLink!==false,name:S(c.name,b.name,60),logo:/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(c.logo)?c.logo:'',showDemo:c.showDemo!==false,multi:!!c.multi,
  colors:Object.fromEntries(COLORS.map(([k,,d])=>[k,/^#[0-9a-f]{6}$/i.test((c.colors||{})[k])?c.colors[k]:d])),
  fonts:{heading:FONTS[(c.fonts||{}).heading]?c.fonts.heading:'System',body:FONTS[(c.fonts||{}).body]?c.fonts.body:'System'},
  texts:Object.fromEntries(Object.entries(c.texts||{}).filter(([k])=>k in DEF_TEXT).map(([k,v])=>[k,S(v,'',400)])),

@@ -1,14 +1,67 @@
 'use strict';
-let store=load(),tab='leads',filter='All',past={};
+const DEMO=slugify(new URLSearchParams(location.search).get('demo')||'');
+let store=DEMO?null:load(),tab='leads',filter='All';
 const app=document.getElementById('app');
 const B=()=>activeBrand(store);
 const C=()=>B().draft;
 const dirty=()=>JSON.stringify(B().draft)!==JSON.stringify(B().published);
-const commit=()=>{save(store);render()};
+const persist=()=>DEMO?localStorage.setItem('ls-shared-'+DEMO,JSON.stringify(B().leads)):save(store);
+const commit=()=>{persist();render()};
 /* every design change goes through edit() so it can be undone */
 function edit(fn){const b=B(),before=clone(b.draft);fn(b.draft);b.draft=clean(b.draft);if(JSON.stringify(before)!==JSON.stringify(b.draft)){b.history.push(before);if(b.history.length>25)b.history.shift()}commit();reloadPreview()}
 function undo(){const b=B();if(!b.history.length)return;b.draft=b.history.pop();commit();reloadPreview()}
-function publish(){B().published=clone(B().draft);commit();toast('Published. The booking page now shows these changes.')}
+/* GitHub key stays in this browser only; it is never part of a brand, a backup or a demo file */
+const REPO='linksystemsus-cmyk/booking-demo',GH='ls-gh';
+const key=()=>localStorage.getItem(GH)||'';
+const slugOf=b=>b.slug||slugify(b.draft.name)||'shop-'+b.id.slice(-5);
+const demoUrl=b=>siteBase()+'?b='+slugOf(b);
+let sending=false;
+async function gh(path,method='GET',body){
+ const r=await fetch('https://api.github.com/repos/'+REPO+path,{method,cache:'no-store',headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+key()},body:body&&JSON.stringify(body)});
+ if(r.status===404&&method==='GET')return null;
+ if(!r.ok)throw new Error(r.status===401?'GitHub rejected the key. It may be expired or copied wrong.':r.status===403||r.status===404?'The key cannot write to booking-demo. It needs Contents: Read and write on that repository.':'GitHub error '+r.status+'. Try again.');
+ return r.json();
+}
+const enc=s=>{let out='';new TextEncoder().encode(s).forEach(x=>out+=String.fromCharCode(x));return btoa(out)};
+const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),x=>x.charCodeAt(0)));
+async function sendDemo(b){
+ const slug=slugOf(b),path='/contents/demos/'+slug+'.json',c=clone(b.published);
+ const old=await gh(path);
+ if(old){let owner='';try{owner=JSON.parse(dec(old.content)).id}catch(e){}
+  if(owner!==b.id&&!confirm('The link ending ?b='+slug+' already shows another saved brand. Replace it?'))return false}
+ await gh(path,'PUT',{message:'Update demo '+slug,content:enc(JSON.stringify({id:b.id,c})),sha:old?.sha});
+ b.slug=slug;b.sent=JSON.stringify(b.published);save(store);return true;
+}
+const behind=b=>!!key()&&b.sent!==JSON.stringify(b.published);
+async function publish(){
+ if(sending)return;const b=B();b.published=clone(b.draft);commit();
+ if(!key())return toast('Saved on this device only. Connect GitHub in the Brands tab to update the demo link.');
+ sending=true;render();
+ try{if(await sendDemo(b))toast('Sent. The demo link shows it in about a minute.')}
+ catch(e){alert('The demo link was NOT updated. '+(e.message||'Check your connection.'))}
+ sending=false;render();
+}
+function copy(text){navigator.clipboard?.writeText(text).then(()=>toast('Copied.'),()=>toast('Press and hold the link to copy it.'))}
+async function takeDown(b){
+ if(!confirm('Take the demo link for '+b.draft.name+' offline? Your saved brand stays.'))return;
+ try{const path='/contents/demos/'+slugOf(b)+'.json',old=await gh(path);if(old)await gh(path,'DELETE',{message:'Remove demo '+slugOf(b),sha:old.sha});b.sent='';commit();toast('Offline in about a minute.')}
+ catch(e){alert(e.message)}
+}
+function demoPanel(){
+ const b=B();
+ const nameBox=input('Link ending (the business name)',slugOf(b),v=>{const s=slugify(v);if(s&&!store.brands.some(x=>x!==b&&slugOf(x)===s)){b.slug=s;b.sent='';commit()}else{toast('Pick a name no other brand uses.');render()}});
+ if(!key()){
+  const field=h('input',{type:'password',autocomplete:'off','aria-label':'GitHub key',placeholder:'Paste the key here'});
+  return panel('Demo link for this business',h('p',{class:'muted'},'One-time setup so Publish can update the link you send. Make a key on GitHub limited to the booking-demo repository with Contents: Read and write, then paste it here. It stays in this browser. Never text it to anyone.'),
+   h('a',{class:'button ghost',href:'https://github.com/settings/personal-access-tokens/new?name=demo-publish&target_name=linksystemsus-cmyk&contents=write&expires_in=90',target:'_blank',rel:'noopener'},'Make the key on GitHub'),field,
+   btn('Connect',async()=>{const v=field.value.trim();if(!v)return;localStorage.setItem(GH,v);try{if(!await gh(''))throw new Error('That key cannot see booking-demo.');toast('Key saved. Tap Publish to put the link online.')}catch(e){localStorage.removeItem(GH);alert(e.message)}render()},'primary'),
+   h('p',{class:'muted'},'Without a key you can still send a one-time copy. It does not change when you edit later.'),btn('Make one-time copy link',shareLink));
+ }
+ return panel('Demo link for this business',nameBox,
+  b.sent?[h('textarea',{rows:3,readonly:true,value:demoUrl(b),'aria-label':'Demo link'}),h('p',{class:'muted'},behind(b)||dirty()?'You have changes that are not on the link yet. Tap Publish.':'Up to date. The same link keeps updating each time you publish.'),h('div',{class:'row'},btn('Copy demo link',()=>copy(demoUrl(b)),'primary'),h('a',{class:'button ghost',href:demoUrl(b),target:'_blank',rel:'noopener'},'Open it'),btn('Take offline',()=>takeDown(b),'danger'))]
+   :h('p',{class:'muted'},'Not online yet. Tap Publish to create the link.'),
+  btn('Forget GitHub key on this device',()=>{localStorage.removeItem(GH);render()}));
+}
 function toast(m){const t=h('div',{class:'toast',role:'status'},m);document.body.append(t);setTimeout(()=>t.remove(),3200)}
 function reloadPreview(){const f=document.querySelector('#pv iframe');if(f)f.contentWindow.location.reload()}
 function showPreview(){
@@ -31,6 +84,7 @@ function approve(l){
  l.bstate='approved';l.status='Booked';commit();toast('Approved. Let the customer know.');
 }
 function leadForm(lead){
+ /* persisted through commit(), which knows whether this is a sent demo */
  const isNew=!lead,c=C();
  const l=lead?clone(lead):{id:uid(),name:'',phone:'',email:'',ig:'',service:c.services[0]?.name||'',quote:'',status:'Open',quoted:today(),last:'',notes:'',date:'',time:'',bstate:'',answers:{},size:''};
  const f=(label,k,type='text')=>input(label,l[k],v=>l[k]=v,{type,oninput:e=>l[k]=e.target.value});
@@ -60,11 +114,13 @@ function leadCard(l){
   l.date&&h('div',{},'Appointment: '+niceDate(l.date)+' '+niceTime(l.time)+(l.bstate?' ('+l.bstate+')':'')),
   h('div',{class:'muted'},'Quoted '+(niceDate(l.quoted)||'not yet')+' · Last contact '+(niceDate(l.last)||'none')),
   l.notes&&h('div',{class:'muted'},l.notes),
-  h('div',{class:'row'},l.bstate==='pending'&&btn('Approve',()=>approve(l),'primary'),l.bstate==='pending'&&btn('Decline',()=>{l.bstate='declined';l.status='Closed';commit()}),btn('Edit',()=>leadForm(l))));
+  h('div',{class:'row'},l.bstate==='pending'&&btn('Approve',()=>approve(l),'primary'),l.bstate==='pending'&&btn('Decline',()=>{l.bstate='declined';l.status='Closed';commit()}),l.bstate==='approved'&&l.status!=='Closed'&&btn('Reschedule',()=>leadForm(l)),l.bstate==='approved'&&l.status!=='Closed'&&btn('Cancel appointment',()=>{if(confirm('Cancel this appointment and free the time?')){l.bstate='declined';l.status='Closed';commit()}}),btn('Edit',()=>leadForm(l))));
 }
 function leadsTab(){
  const all=B().leads,shown=filter==='All'?all:all.filter(l=>l.status===filter);
- return [panel('Leads and requests',h('div',{class:'row'},btn('Add lead',()=>leadForm(),'primary'),all.some(l=>l.sample)&&btn('Remove sample leads',()=>{B().leads=all.filter(l=>!l.sample);commit()})),
+ const stat=(n,label)=>h('div',{class:'stat'},h('b',{},String(n)),h('small',{},label));
+ const stats=h('div',{class:'stats'},stat(all.filter(l=>l.bstate==='pending'&&l.status!=='Closed').length,'Waiting for approval'),stat(all.filter(l=>holds(l)&&l.bstate==='approved'&&l.date>=today()).length,'Upcoming'),stat(all.filter(due).length,'Follow up due'),stat(all.filter(l=>l.status==='Booked').length,'Booked'));
+ return [stats,panel('Leads and requests',h('div',{class:'row'},btn('Add lead',()=>leadForm(),'primary'),all.some(l=>l.sample)&&btn('Remove sample leads',()=>{B().leads=all.filter(l=>!l.sample);commit()})),
   h('div',{class:'row'},['All',...STATUSES].map(s=>btn(s+' ('+(s==='All'?all.length:all.filter(l=>l.status===s).length)+')',()=>{filter=s;render()},'chip'+(filter===s?' on':'')))),
   shown.length?shown.map(leadCard):h('p',{class:'muted'},'No leads here yet.'))];
 }
@@ -123,12 +179,11 @@ function layout(){
   const size=(w,hh)=>{el.style.gridColumn='span '+w;if(s.shape==='square'){el.style.aspectRatio='1';el.style.minHeight=''}else el.style.minHeight=hh*40+'px'};
   size(s.w,s.h);
   for(const dir of ['x','y','xy']){
-   if(s.shape==='square'&&dir!=='xy')continue;
    const grip=h('span',{class:'grip '+dir,title:'Drag to resize','aria-label':'Drag to resize '+s.name});
    grip.addEventListener('pointerdown',e=>{
     e.preventDefault();grip.setPointerCapture(e.pointerId);
     const x=e.clientX,y=e.clientY,col=grid.clientWidth/6,h0=el.offsetHeight;let w=s.w,hh=s.h;
-    const mv=ev=>{if(dir!=='y')w=Math.min(6,Math.max(2,Math.round(s.w+(ev.clientX-x)/col)));if(dir!=='x'&&s.shape!=='square')hh=Math.min(8,Math.max(2,Math.round((h0+ev.clientY-y)/40)));size(w,hh)};
+    const mv=ev=>{if(s.shape==='square'&&dir==='y')w=Math.min(6,Math.max(2,Math.round(s.w+(ev.clientY-y)/col)));if(dir!=='y')w=Math.min(6,Math.max(2,Math.round(s.w+(ev.clientX-x)/col)));if(dir!=='x'&&s.shape!=='square')hh=Math.min(8,Math.max(2,Math.round((h0+ev.clientY-y)/40)));size(w,hh)};
     const up=()=>{grip.removeEventListener('pointermove',mv);grip.removeEventListener('pointerup',up);grip.removeEventListener('pointercancel',up);if(w!==s.w||hh!==s.h)edit(c=>Object.assign(c.services[i],{w,h:hh}))};
     grip.addEventListener('pointermove',mv);grip.addEventListener('pointerup',up);grip.addEventListener('pointercancel',up);
    });
@@ -167,9 +222,9 @@ async function shareLink(){
  const c=clone(B().published);
  if(c.logo){const img=new Image();img.src=c.logo;await img.decode();const s=Math.min(1,96/Math.max(img.width,img.height)),cv=h('canvas',{width:Math.max(1,Math.round(img.width*s)),height:Math.max(1,Math.round(img.height*s))});cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);c.logo=cv.toDataURL('image/webp',.8);if(c.logo.length>12000)c.logo=''}
  delete c.template;delete c.subject;
- const url=new URL('index.html',location.href).href.replace(/index\.html$/,'')+'#s='+await pack({id:B().id,c});
+ const url=siteBase()+'#s='+await pack({id:B().id,c});
  const box=h('textarea',{rows:5,readonly:true,value:url,'aria-label':'Demo link'});
- const d=h('div',{class:'modal'},h('div',{class:'sheet'},h('h2',{},'Demo link for '+B().published.name),h('p',{class:'muted'},'Opens the published booking page with this brand on any phone. Your leads are not in it. Bookings made from it stay on that phone.'),box,h('div',{class:'row'},btn('Copy link',()=>{box.select();navigator.clipboard?.writeText(url).then(()=>toast('Copied.'),()=>toast('Select the link and copy it.'))},'primary'),btn('Close',()=>d.remove()))));
+ const d=h('div',{class:'modal'},h('div',{class:'sheet'},h('h2',{},'One-time copy for '+B().published.name),h('p',{class:'muted'},'Opens the published booking page with this brand on any phone. It will not change when you edit. Your leads are not in it. Bookings made from it stay on that phone.'),box,h('div',{class:'row'},btn('Copy link',()=>{box.select();navigator.clipboard?.writeText(url).then(()=>toast('Copied.'),()=>toast('Select the link and copy it.'))},'primary'),btn('Close',()=>d.remove()))));
  document.body.append(d);
 }
 function exportBrand(){
@@ -183,20 +238,34 @@ function importBrand(e){
 function addBrand(b){store.brands.push(b);store.active=b.id;commit()}
 function brandsTab(){
  return [panel('Your brands',h('p',{class:'muted'},'The one marked Active is what the booking page shows on this device.'),store.brands.map(b=>h('div',{class:'item row between'},h('b',{},b.draft.name),b.id===store.active?h('span',{class:'tag Booked'},'Active'):btn('Switch to this',()=>{store.active=b.id;commit()}))),
-   h('div',{class:'row'},btn('New blank brand',()=>{const n=prompt('Business name');if(n&&n.trim())addBrand(newBrand(n.trim().slice(0,60)))},'primary'),btn('Duplicate',()=>{const b=clone(B());b.id=uid();b.draft.name=(b.draft.name+' copy').slice(0,60);b.published=clone(b.draft);b.history=[];b.leads=sampleLeads();addBrand(b)}),store.brands.length>1&&btn('Delete active brand',()=>{if(confirm('Delete '+C().name+' and its leads? This cannot be undone.')){store.brands=store.brands.filter(b=>b.id!==store.active);store.active=store.brands[0].id;commit()}},'danger'))),
-  panel('Show it to a shop',h('p',{class:'muted'},'Publish first, then make a link for this brand.'),btn('Make demo link',shareLink,'primary')),
+   h('div',{class:'row'},btn('New blank brand',()=>{const n=prompt('Business name');if(n&&n.trim())addBrand(newBrand(n.trim().slice(0,60)))},'primary'),btn('Duplicate',()=>{const b=clone(B());b.id=uid();delete b.slug;delete b.sent;b.draft.name=(b.draft.name+' copy').slice(0,60);b.published=clone(b.draft);b.history=[];b.leads=sampleLeads();addBrand(b)}),store.brands.length>1&&btn('Delete active brand',()=>{if(confirm('Delete '+C().name+' and its leads? This cannot be undone.')){store.brands=store.brands.filter(b=>b.id!==store.active);store.active=store.brands[0].id;commit()}},'danger'))),
+  demoPanel(),
+  panel('What the business sees',check('Put a "See the owner view" button on the demo link',C().ownerLink,v=>edit(c=>c.ownerLink=v))),
   panel('Back up or move',h('p',{class:'muted'},'Everything is saved in this browser only. Clearing browser data erases it, so save a backup file. It includes your leads.'),h('div',{class:'row'},btn('Save backup file',exportBrand)),h('label',{},h('span',{},'Load a backup file'),h('input',{type:'file',accept:'application/json,.json',onchange:importBrand})))];
 }
 const TABS=[['leads','CRM',leadsTab],['follow','Follow up',followTab],['design','Design',designTab],['words','Words',wordsTab],['services','Services',servicesTab],['options','Options',optionsTab],['calendar','Calendar',calendarTab],['brands','Brands',brandsTab]];
 function render(){
  const y=scrollY,q=B().leads.filter(due).length;
+ if(DEMO){
+  app.replaceChildren(h('header',{class:'top'},h('div',{class:'row between'},h('b',{},C().name+' owner view'),h('a',{class:'button',href:'./?b='+DEMO},'Booking page')),h('div',{class:'muted'},'Demo. Leads marked sample are made up. Everything stays on this device.'),
+   h('nav',{},[['leads','CRM'],['follow','Follow up']].map(([k,label])=>btn(label+(k==='follow'&&q?' ('+q+')':''),()=>{tab=k;render();scrollTo(0,0)},'chip'+(tab===k?' on':''))))),h('main',{},tab==='follow'?followTab()[0]:leadsTab()));
+  scrollTo(0,y);return;
+ }
  app.replaceChildren(
-  h('header',{class:'top'},h('div',{class:'row between'},h('b',{},'Owner dashboard'),select('',store.active,store.brands.map(b=>[b.id,b.draft.name]),v=>{store.active=v;commit()})),
-   h('div',{class:'row'},btn('Preview',showPreview),btn('Undo',undo,'ghost',{disabled:!B().history.length}),btn(dirty()?'Publish':'Published',publish,'primary',{disabled:!dirty()}),h('a',{class:'button ghost',href:'./',target:'_blank'},'Booking page')),
-   dirty()&&h('div',{class:'muted'},'You have changes customers cannot see yet.'),
+  h('header',{class:'top'},h('div',{class:'row between'},h('b',{},'Demo editor'),select('',store.active,store.brands.map(b=>[b.id,b.draft.name]),v=>{store.active=v;commit()})),
+   h('div',{class:'row'},btn('Preview',showPreview),btn('Undo',undo,'ghost',{disabled:!B().history.length}),btn(sending?'Sending...':dirty()||behind(B())?'Publish':'Published',publish,'primary',{disabled:sending||!(dirty()||behind(B()))}),h('a',{class:'button ghost',href:'./',target:'_blank'},'Booking page')),
+   (dirty()||behind(B()))&&h('div',{class:'muted'},'You have changes the demo link does not show yet.'),
    h('nav',{},TABS.map(([k,label])=>btn(label+(k==='follow'&&q?' ('+q+')':''),()=>{tab=k;render();scrollTo(0,0)},'chip'+(tab===k?' on':''))))),
   h('main',{},TABS.find(t=>t[0]===tab)[2]()));
  scrollTo(0,y);
 }
-render();
-addEventListener('storage',()=>{if(!document.querySelector('.modal')){store=load();render()}});
+async function boot(){
+ if(DEMO){
+  try{const r=await fetch('demos/'+DEMO+'.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const c=clean((await r.json()).c);document.title=c.name+' | Owner view';
+   store={active:'d',brands:[{id:'d',draft:c,published:c,history:[],leads:sharedLeads(DEMO,c)}]}}
+  catch(e){app.append(h('p',{class:'pad'},'This demo could not load.'));return}
+ }
+ render();
+ addEventListener('storage',()=>{if(document.querySelector('.modal'))return;if(DEMO)B().leads=sharedLeads(DEMO,C());else store=load();render()});
+}
+boot();
