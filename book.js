@@ -20,6 +20,7 @@ function refresh(){
 let sel,step,day,done;
 const reset=()=>{sel={services:[],size:'',addons:[],date:'',time:'',info:{},answers:{}};step=0;day='';done=false};
 const isQuote=()=>!!(cfg.site&&cfg.site.quote);
+const noPrices=()=>!!cfg.site&&cfg.services.every(s=>!s.price);
 const steps=()=>['service',cfg.sizes.length&&'size',cfg.addons.length&&'addons',!isQuote()&&'time','details'].filter(Boolean);
 const chosen=()=>cfg.services.filter(s=>sel.services.includes(s.id));
 let error='';
@@ -92,7 +93,7 @@ function submit(){
   const z=cfg.sizes.find(x=>x.id===sel.size),i=sel.info;
   const lead={id:uid(),name:i.name.trim(),phone:i.phone.trim(),email:(i.email||'').trim(),ig:(i.ig||'').trim().replace(/^@/,''),
    service:[...chosen().map(s=>s.name),...cfg.addons.filter(a=>sel.addons.includes(a.id)).map(a=>a.name)].join(' + '),size:z?z.name:'',
-   quote:isQuote()?'':estimate(cfg,sel),status:'Open',quoted:today(),last:'',notes:[i.notes,sel.photos&&sel.photos+' photo(s) picked (the demo does not upload them)'].filter(Boolean).join('. '),date:sel.date,time:sel.time,dur,bstate:isQuote()?'':'pending',
+   quote:isQuote()||noPrices()?'':estimate(cfg,sel),status:'Open',quoted:today(),last:'',notes:[i.notes,sel.photos&&sel.photos+' photo(s) picked (the demo does not upload them)'].filter(Boolean).join('. '),date:sel.date,time:sel.time,dur,bstate:isQuote()?'':'pending',
    answers:Object.fromEntries(cfg.questions.filter(q=>sel.answers[q.id]).map(q=>[q.id,sel.answers[q.id]]))};
   leads.unshift(lead);
   if(shared)try{localStorage.setItem('ls-shared-'+shared.id,JSON.stringify(leads))}catch(e){}
@@ -105,7 +106,7 @@ function render(){
  const head=h('header',{},cfg.showDemo&&T(cfg,'demoLabel')&&h('div',{class:'demo'},T(cfg,'demoLabel')),
   h('div',{class:'brand'},cfg.logo&&h('img',{src:cfg.logo,alt:''}),h('span',{},cfg.name)),h('h1',{},T(cfg,'tagline')),h('p',{},T(cfg,'intro')));
  let body,bar=null;
- if(done)body=h('section',{class:'done'},h('h2',{},T(cfg,'doneTitle')),h('p',{},T(cfg,'doneBody')),!isQuote()&&[h('p',{},niceDate(sel.date)+' at '+niceTime(sel.time)+' ('+T(cfg,'waiting')+')'),h('p',{},T(cfg,'estimate')+': '+estimate(cfg,sel)),h('p',{class:'muted'},T(cfg,'estimateNote'))],
+ if(done)body=h('section',{class:'done'},h('h2',{},T(cfg,'doneTitle')),h('p',{},T(cfg,'doneBody')),!isQuote()&&[h('p',{},niceDate(sel.date)+' at '+niceTime(sel.time)+' ('+T(cfg,'waiting')+')'),!noPrices()&&[h('p',{},T(cfg,'estimate')+': '+estimate(cfg,sel)),h('p',{class:'muted'},T(cfg,'estimateNote'))]],
   preview?h('p',{class:'muted'},'Preview only. Nothing was saved.'):shared&&h('p',{class:'muted'},'This is a demo. The request stays on this device and is not sent to anyone.'),
   h('button',{class:'primary',onclick:()=>{reset();render()}},T(cfg,'again')));
  else{
@@ -116,7 +117,7 @@ function render(){
   const form=h('form',{novalidate:true,onsubmit:e=>{e.preventDefault();error=problem(k);if(error)return render();if(k==='details')return submit();step++;render();toForm()}},
    h('div',{class:'progress'},all.map((_,i)=>h('i',{class:i<=step?'on':''}))),h('h2',{},T(cfg,title)),content(),
    error&&h('p',{class:'error',role:'alert'},error),
-   h('div',{class:'bar'},!isQuote()&&h('div',{class:'est'},h('small',{},T(cfg,'estimate')),h('b',{},estimate(cfg,sel)),h('small',{},T(cfg,'estimateNote'))),
+   h('div',{class:'bar'},!isQuote()&&!noPrices()&&h('div',{class:'est'},h('small',{},T(cfg,'estimate')),h('b',{},estimate(cfg,sel)),h('small',{},T(cfg,'estimateNote'))),
     h('div',{class:'row'},step>0&&h('button',{type:'button',class:'ghost',onclick:()=>{step--;error='';render()}},T(cfg,'back')),h('button',{type:'submit',class:'primary'},T(cfg,k==='details'?'request':'next')))));
   body=form;
  }

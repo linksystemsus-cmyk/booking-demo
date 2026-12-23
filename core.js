@@ -64,7 +64,7 @@ function sampleLeads(){
 }
 function newBrand(name){const c=blankConfig(name);return {id:uid(),published:c,draft:clone(c),history:[],leads:sampleLeads()}}
 /* sample leads on a sent demo use that business's own service names */
-function demoLeads(c){return sampleLeads().map((l,i)=>{const s=c.services[i%Math.max(1,c.services.length)];return s?{...l,id:'sample'+i,service:s.name,quote:c.site&&c.site.quote?['$8,500','$3,200','$14,000','$6,000','$2,400'][i%5]:money(range(s.price))||l.quote}:l})}
+function demoLeads(c){return sampleLeads().map((l,i)=>{const s=c.services[i%Math.max(1,c.services.length)];return s?{...l,id:'sample'+i,service:s.name,quote:c.site&&(c.site.quote||c.services.every(x=>!x.price))?(c.site.quote?['$8,500','$3,200','$14,000','$6,000','$2,400']:['$620','$180','$450','$95','$300'])[i%5]:money(range(s.price))||l.quote}:l})}
 const sharedLeads=(id,c)=>{try{const v=JSON.parse(localStorage.getItem('ls-shared-'+id));if(Array.isArray(v))return v}catch(e){}return demoLeads(c)};
 
 /* Everything from storage, a file or a shared link passes through here */
