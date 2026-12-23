@@ -19,13 +19,14 @@ function refresh(){
 }
 let sel,step,day,done;
 const reset=()=>{sel={services:[],size:'',addons:[],date:'',time:'',info:{},answers:{}};step=0;day='';done=false};
-const steps=()=>['service',cfg.sizes.length&&'size',cfg.addons.length&&'addons','time','details'].filter(Boolean);
+const isQuote=()=>!!(cfg.site&&cfg.site.quote);
+const steps=()=>['service',cfg.sizes.length&&'size',cfg.addons.length&&'addons',!isQuote()&&'time','details'].filter(Boolean);
 const chosen=()=>cfg.services.filter(s=>sel.services.includes(s.id));
 let error='';
 const toForm=()=>cfg.site?document.getElementById('book').scrollIntoView():scrollTo(0,0);
 function actions(){
  const x=cfg.site,tel=x.phone.replace(/[^\d+]/g,'');
- return h('div',{class:'hero'},x.badge&&h('p',{class:'badge'},x.badge),h('div',{class:'row'},h('button',{type:'button',class:'primary',onclick:toForm},'Book online'),tel&&h('a',{class:'button',href:'tel:'+tel},'Call '+x.phone)));
+ return h('div',{class:'hero'},x.badge&&h('p',{class:'badge'},x.badge),h('div',{class:'row'},h('button',{type:'button',class:'primary',onclick:toForm},x.cta||'Book online'),tel&&h('a',{class:'button',href:'tel:'+tel},'Call '+x.phone)));
 }
 function sections(){
  const x=cfg.site;
@@ -63,9 +64,13 @@ function question(q){
  }
  return field(q.label+(q.required?' *':''),q.id,q.type==='long'?'long':'text',q.required,sel.answers);
 }
+function photoField(){
+ const note=h('small',{},sel.photos?sel.photos+' photo(s) picked':'');
+ return h('label',{},h('span',{},'Photos of the space (optional)'),h('input',{type:'file',accept:'image/*',multiple:true,onchange:e=>{sel.photos=e.target.files.length;note.textContent=sel.photos+' photo(s) picked'}}),note);
+}
 function details(){
- return h('div',{class:'fields'},field(T(cfg,'name')+' *','name','text',true,null,'name'),field(T(cfg,'phone')+' *','phone','tel',true,null,'tel'),field(T(cfg,'email'),'email','email',false,null,'email'),field(T(cfg,'instagram'),'ig','text'),cfg.questions.map(question),field(T(cfg,'notes'),'notes','long'),
-  h('div',{class:'summary'},h('div',{},chosen().map(s=>s.name).join(', ')),h('div',{},niceDate(sel.date)+' at '+niceTime(sel.time))));
+ return h('div',{class:'fields'},field(T(cfg,'name')+' *','name','text',true,null,'name'),field(T(cfg,'phone')+' *','phone','tel',true,null,'tel'),field(T(cfg,'email'),'email','email',false,null,'email'),field(T(cfg,'instagram'),'ig','text'),cfg.questions.map(question),isQuote()&&photoField(),field(T(cfg,'notes'),'notes','long'),
+  h('div',{class:'summary'},h('div',{},chosen().map(s=>s.name).join(', ')),!isQuote()&&h('div',{},niceDate(sel.date)+' at '+niceTime(sel.time))));
 }
 function problem(k){
  if(k==='service'&&!chosen().length)return T(cfg,'errService');
@@ -82,12 +87,12 @@ function problem(k){
 function submit(){
  refresh();
  const dur=cfg.calendar.duration;
- if(!slots(cfg,leads,sel.date).includes(sel.time)){step=steps().indexOf('time');sel.time='';error=T(cfg,'errTaken');return render()}
+ if(!isQuote()&&!slots(cfg,leads,sel.date).includes(sel.time)){step=steps().indexOf('time');sel.time='';error=T(cfg,'errTaken');return render()}
  if(!preview){
   const z=cfg.sizes.find(x=>x.id===sel.size),i=sel.info;
   const lead={id:uid(),name:i.name.trim(),phone:i.phone.trim(),email:(i.email||'').trim(),ig:(i.ig||'').trim().replace(/^@/,''),
    service:[...chosen().map(s=>s.name),...cfg.addons.filter(a=>sel.addons.includes(a.id)).map(a=>a.name)].join(' + '),size:z?z.name:'',
-   quote:estimate(cfg,sel),status:'Open',quoted:today(),last:'',notes:i.notes||'',date:sel.date,time:sel.time,dur,bstate:'pending',
+   quote:isQuote()?'':estimate(cfg,sel),status:'Open',quoted:today(),last:'',notes:[i.notes,sel.photos&&sel.photos+' photo(s) picked (the demo does not upload them)'].filter(Boolean).join('. '),date:sel.date,time:sel.time,dur,bstate:isQuote()?'':'pending',
    answers:Object.fromEntries(cfg.questions.filter(q=>sel.answers[q.id]).map(q=>[q.id,sel.answers[q.id]]))};
   leads.unshift(lead);
   if(shared)try{localStorage.setItem('ls-shared-'+shared.id,JSON.stringify(leads))}catch(e){}
@@ -100,7 +105,7 @@ function render(){
  const head=h('header',{},cfg.showDemo&&T(cfg,'demoLabel')&&h('div',{class:'demo'},T(cfg,'demoLabel')),
   h('div',{class:'brand'},cfg.logo&&h('img',{src:cfg.logo,alt:''}),h('span',{},cfg.name)),h('h1',{},T(cfg,'tagline')),h('p',{},T(cfg,'intro')));
  let body,bar=null;
- if(done)body=h('section',{class:'done'},h('h2',{},T(cfg,'doneTitle')),h('p',{},T(cfg,'doneBody')),h('p',{},niceDate(sel.date)+' at '+niceTime(sel.time)+' ('+T(cfg,'waiting')+')'),h('p',{},T(cfg,'estimate')+': '+estimate(cfg,sel)),h('p',{class:'muted'},T(cfg,'estimateNote')),
+ if(done)body=h('section',{class:'done'},h('h2',{},T(cfg,'doneTitle')),h('p',{},T(cfg,'doneBody')),!isQuote()&&[h('p',{},niceDate(sel.date)+' at '+niceTime(sel.time)+' ('+T(cfg,'waiting')+')'),h('p',{},T(cfg,'estimate')+': '+estimate(cfg,sel)),h('p',{class:'muted'},T(cfg,'estimateNote'))],
   preview?h('p',{class:'muted'},'Preview only. Nothing was saved.'):shared&&h('p',{class:'muted'},'This is a demo. The request stays on this device and is not sent to anyone.'),
   h('button',{class:'primary',onclick:()=>{reset();render()}},T(cfg,'again')));
  else{
@@ -111,7 +116,7 @@ function render(){
   const form=h('form',{novalidate:true,onsubmit:e=>{e.preventDefault();error=problem(k);if(error)return render();if(k==='details')return submit();step++;render();toForm()}},
    h('div',{class:'progress'},all.map((_,i)=>h('i',{class:i<=step?'on':''}))),h('h2',{},T(cfg,title)),content(),
    error&&h('p',{class:'error',role:'alert'},error),
-   h('div',{class:'bar'},h('div',{class:'est'},h('small',{},T(cfg,'estimate')),h('b',{},estimate(cfg,sel)),h('small',{},T(cfg,'estimateNote'))),
+   h('div',{class:'bar'},!isQuote()&&h('div',{class:'est'},h('small',{},T(cfg,'estimate')),h('b',{},estimate(cfg,sel)),h('small',{},T(cfg,'estimateNote'))),
     h('div',{class:'row'},step>0&&h('button',{type:'button',class:'ghost',onclick:()=>{step--;error='';render()}},T(cfg,'back')),h('button',{type:'submit',class:'primary'},T(cfg,k==='details'?'request':'next')))));
   body=form;
  }

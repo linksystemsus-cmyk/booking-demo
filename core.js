@@ -64,7 +64,7 @@ function sampleLeads(){
 }
 function newBrand(name){const c=blankConfig(name);return {id:uid(),published:c,draft:clone(c),history:[],leads:sampleLeads()}}
 /* sample leads on a sent demo use that business's own service names */
-function demoLeads(c){return sampleLeads().map((l,i)=>{const s=c.services[i%Math.max(1,c.services.length)];return s?{...l,id:'sample'+i,service:s.name,quote:money(range(s.price))||l.quote}:l})}
+function demoLeads(c){return sampleLeads().map((l,i)=>{const s=c.services[i%Math.max(1,c.services.length)];return s?{...l,id:'sample'+i,service:s.name,quote:c.site&&c.site.quote?['$8,500','$3,200','$14,000','$6,000','$2,400'][i%5]:money(range(s.price))||l.quote}:l})}
 const sharedLeads=(id,c)=>{try{const v=JSON.parse(localStorage.getItem('ls-shared-'+id));if(Array.isArray(v))return v}catch(e){}return demoLeads(c)};
 
 /* Everything from storage, a file or a shared link passes through here */
@@ -78,7 +78,7 @@ function clean(c){
  const time=(v,d)=>/^\d\d:\d\d$/.test(v)?v:d;
  const cal=c.calendar||{};
  /* optional full-website sections; demos without them look as before */
- const site=c.site&&typeof c.site==='object'?{phone:S(c.site.phone,'',20),badge:S(c.site.badge,'',80),map:/^https:\/\/www\.google\.com\/maps\//.test(c.site.map)?c.site.map:'',
+ const site=c.site&&typeof c.site==='object'?{phone:S(c.site.phone,'',20),badge:S(c.site.badge,'',80),quote:!!c.site.quote,cta:S(c.site.cta,'',30),map:/^https:\/\/www\.google\.com\/maps\//.test(c.site.map)?c.site.map:'',
   sections:arr(c.site.sections).map(x=>({title:S(x.title,'',80),text:S(x.text,'',600),rows:(Array.isArray(x.rows)?x.rows:[]).slice(0,20).map(r=>[S(r&&r[0],'',80),S(r&&r[1])])}))}:null;
  return {...(site&&{site}),ownerLink:c.ownerLink!==false,name:S(c.name,b.name,60),logo:/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(c.logo)?c.logo:'',showDemo:c.showDemo!==false,multi:!!c.multi,
  colors:Object.fromEntries(COLORS.map(([k,,d])=>[k,/^#[0-9a-f]{6}$/i.test((c.colors||{})[k])?c.colors[k]:d])),
