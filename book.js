@@ -22,6 +22,15 @@ const reset=()=>{sel={services:[],size:'',addons:[],date:'',time:'',info:{},answ
 const steps=()=>['service',cfg.sizes.length&&'size',cfg.addons.length&&'addons','time','details'].filter(Boolean);
 const chosen=()=>cfg.services.filter(s=>sel.services.includes(s.id));
 let error='';
+const toForm=()=>cfg.site?document.getElementById('book').scrollIntoView():scrollTo(0,0);
+function actions(){
+ const x=cfg.site,tel=x.phone.replace(/[^\d+]/g,'');
+ return h('div',{class:'hero'},x.badge&&h('p',{class:'badge'},x.badge),h('div',{class:'row'},h('button',{type:'button',class:'primary',onclick:toForm},'Book online'),tel&&h('a',{class:'button',href:'tel:'+tel},'Call '+x.phone)));
+}
+function sections(){
+ const x=cfg.site;
+ return h('div',{class:'site'},x.sections.map(s=>h('section',{},h('h2',{},s.title),s.text&&h('p',{},s.text),s.rows.length>0&&h('dl',{},s.rows.map(([a,b])=>h('div',{},h('dt',{},a),h('dd',{},b)))))),x.map&&h('a',{class:'button',href:x.map,target:'_blank',rel:'noopener'},'Get directions'));
+}
 function card(on,click,title,sub,price,extra){
  return h('button',{type:'button',class:'box'+(on?' on':''),'aria-pressed':on?'true':'false',onclick:click,...extra},h('strong',{},title),sub&&h('span',{class:'sub'},sub),price&&h('span',{class:'price'},price));
 }
@@ -99,14 +108,14 @@ function render(){
    addons:()=>h('div',{},h('p',{class:'muted'},T(cfg,'addonsHint')),h('div',{class:'grid'},cfg.addons.map(a=>{const b=card(sel.addons.includes(a.id),()=>{sel.addons=toggle(sel.addons,a.id);render()},a.name,'',addonPrice(cfg,a,sel.size)?'+'+money(addonPrice(cfg,a,sel.size)):'');b.style.gridColumn='span 3';return b}))),
    time:timeStep,details}[k];
   const title={service:'stepService',size:'stepSize',addons:'stepAddons',time:'stepTime',details:'stepDetails'}[k];
-  const form=h('form',{novalidate:true,onsubmit:e=>{e.preventDefault();error=problem(k);if(error)return render();if(k==='details')return submit();step++;render();scrollTo(0,0)}},
+  const form=h('form',{novalidate:true,onsubmit:e=>{e.preventDefault();error=problem(k);if(error)return render();if(k==='details')return submit();step++;render();toForm()}},
    h('div',{class:'progress'},all.map((_,i)=>h('i',{class:i<=step?'on':''}))),h('h2',{},T(cfg,title)),content(),
    error&&h('p',{class:'error',role:'alert'},error),
    h('div',{class:'bar'},h('div',{class:'est'},h('small',{},T(cfg,'estimate')),h('b',{},estimate(cfg,sel)),h('small',{},T(cfg,'estimateNote'))),
     h('div',{class:'row'},step>0&&h('button',{type:'button',class:'ghost',onclick:()=>{step--;error='';render()}},T(cfg,'back')),h('button',{type:'submit',class:'primary'},T(cfg,k==='details'?'request':'next')))));
   body=form;
  }
- app.replaceChildren(head,body,h('footer',{},T(cfg,'footer'),demo&&shared&&cfg.ownerLink&&h('p',{},h('a',{class:'button',href:'owner.html?demo='+demo},T(cfg,'ownerView')))));scrollTo(0,y);
+ app.replaceChildren(head,...(cfg.site?[actions(),h('div',{id:'book'},body),sections()]:[body]),h('footer',{},T(cfg,'footer'),demo&&shared&&cfg.ownerLink&&h('p',{},h('a',{class:'button',href:'owner.html?demo='+demo},T(cfg,'ownerView')))));scrollTo(0,y);
 }
 refresh();reset();render();
 addEventListener('storage',()=>{if(!shared&&!done){refresh();render()}});

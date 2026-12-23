@@ -45,3 +45,6 @@ nav{display:flex;gap:6px;overflow-x:auto;padding:8px 0;border-bottom:1px solid #
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#17201f;color:#fff;padding:10px 16px;border-radius:10px;z-index:20;width:max-content;max-width:90vw}
 .day .row input[type=time]{width:auto;flex:1;min-width:0}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.stat{background:var(--box);border-radius:12px;padding:8px;text-align:center}.stat b{display:block;font-size:1.3rem}.stat small{font-size:.7rem;line-height:1.2;display:block}
+.hero .row{margin:12px 0}.hero .row>*{flex:1 1 auto;white-space:nowrap;font-weight:700}.badge{margin:8px 0;font-weight:700;color:var(--accent)}
+#book{background:var(--box);border-radius:18px;padding:14px;margin-top:12px;scroll-margin-top:8px}#book .bar{background:var(--box)}#book .box{background:var(--bg)}
+.site section{margin-top:28px}.site dl{margin:0;background:var(--box);border-radius:14px;padding:4px 14px}.site dl div{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--text) 12%,transparent)}.site dl div:first-child{border:0}.site dt{font-weight:700;flex:none;max-width:45%;overflow-wrap:normal}.site dd{margin:0;text-align:right}.site>.button{display:flex;margin-top:14px}
