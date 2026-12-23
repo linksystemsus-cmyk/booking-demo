@@ -88,7 +88,8 @@ function clean(c){
  sizes:arr(c.sizes).map(s=>({id:id(s.id),name:S(s.name),prices:map(s.prices)})),
  addons:arr(c.addons).map(s=>({id:id(s.id),name:S(s.name),price:S(s.price,'',30),sizePrices:map(s.sizePrices)})),
  questions:arr(c.questions).map(q=>({id:id(q.id),label:S(q.label),type:['short','long','choice','yesno'].includes(q.type)?q.type:'short',options:(Array.isArray(q.options)?q.options:[]).slice(0,40).map(o=>S(o)),required:!!q.required})),
- calendar:{days:b.calendar.days.map((d,i)=>{const x=(cal.days||[])[i]||d;return {open:!!x.open,start:time(x.start,d.start),end:time(x.end,d.end)}}),duration:int(cal.duration,15,600,60),blocked:(Array.isArray(cal.blocked)?cal.blocked:[]).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x)).slice(0,200)},
+ calendar:{days:b.calendar.days.map((d,i)=>{const x=(cal.days||[])[i]||d;const times=(Array.isArray(x.times)?x.times:[]).filter(t=>/^\d\d:\d\d$/.test(t)).slice(0,30);
+   return {open:!!x.open,start:time(x.start,d.start),end:time(x.end,d.end),...(times.length&&{times})}}),duration:int(cal.duration,15,600,60),blocked:(Array.isArray(cal.blocked)?cal.blocked:[]).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x)).slice(0,200)},
  channel:['Instagram','Email','Text'].includes(c.channel)?c.channel:'Text',subject:S(c.subject,b.subject),template:S(c.template,b.template,1000)};
 }
 function load(){
@@ -116,7 +117,9 @@ function slots(c,leads,date){
  const d=c.calendar.days[parseDay(date).getDay()],dur=c.calendar.duration;
  if(!d.open||c.calendar.blocked.includes(date))return [];
  const out=[],now=new Date();
- for(let t=toMin(d.start);t+dur<=toMin(d.end);t+=dur){
+ const starts=d.times?d.times.map(toMin):[];
+ if(!d.times)for(let t=toMin(d.start);t+dur<=toMin(d.end);t+=dur)starts.push(t);
+ for(const t of starts){
   if(date===today()&&t<=now.getHours()*60+now.getMinutes())continue;
   if(!clashes(leads,date,hhmm(t),dur))out.push(hhmm(t));
  }

@@ -18,10 +18,11 @@ function refresh(){
  theme(cfg);document.title=cfg.name+' | Book';
 }
 let sel,step,day,done;
-const reset=()=>{sel={services:[],size:'',addons:[],date:'',time:'',info:{},answers:{}};step=0;day='';done=false};
+const reset=()=>{sel={services:single()?[cfg.services[0].id]:[],size:'',addons:[],date:'',time:'',info:{},answers:{}};step=0;day='';done=false};
 const isQuote=()=>!!(cfg.site&&cfg.site.quote);
 const noPrices=()=>!!cfg.site&&cfg.services.every(s=>!s.price);
-const steps=()=>['service',cfg.sizes.length&&'size',cfg.addons.length&&'addons',!isQuote()&&'time','details'].filter(Boolean);
+const single=()=>!!cfg.site&&cfg.services.length===1;
+const steps=()=>[!single()&&'service',cfg.sizes.length&&'size',cfg.addons.length&&'addons',!isQuote()&&'time','details'].filter(Boolean);
 const chosen=()=>cfg.services.filter(s=>sel.services.includes(s.id));
 let error='';
 const toForm=()=>cfg.site?document.getElementById('book').scrollIntoView():scrollTo(0,0);
