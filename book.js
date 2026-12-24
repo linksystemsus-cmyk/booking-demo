@@ -68,10 +68,10 @@ function question(q){
 }
 function photoField(){
  const note=h('small',{},sel.photos?sel.photos+' photo(s) picked':'');
- return h('label',{},h('span',{},'Photos of the space (optional)'),h('input',{type:'file',accept:'image/*',multiple:true,onchange:e=>{sel.photos=e.target.files.length;note.textContent=sel.photos+' photo(s) picked'}}),note);
+ return h('label',{},h('span',{},cfg.site.photo),h('input',{type:'file',accept:'image/*',multiple:true,onchange:e=>{sel.photos=e.target.files.length;note.textContent=sel.photos+' photo(s) picked'}}),note);
 }
 function details(){
- return h('div',{class:'fields'},field(T(cfg,'name')+' *','name','text',true,null,'name'),field(T(cfg,'phone')+' *','phone','tel',true,null,'tel'),field(T(cfg,'email'),'email','email',false,null,'email'),field(T(cfg,'instagram'),'ig','text'),cfg.questions.map(question),isQuote()&&photoField(),field(T(cfg,'notes'),'notes','long'),
+ return h('div',{class:'fields'},field(T(cfg,'name')+' *','name','text',true,null,'name'),field(T(cfg,'phone')+' *','phone','tel',true,null,'tel'),field(T(cfg,'email'),'email','email',false,null,'email'),field(T(cfg,'instagram'),'ig','text'),cfg.questions.map(question),isQuote()&&cfg.site.photo&&photoField(),field(T(cfg,'notes'),'notes','long'),
   h('div',{class:'summary'},h('div',{},chosen().map(s=>s.name).join(', ')),!isQuote()&&h('div',{},niceDate(sel.date)+' at '+niceTime(sel.time))));
 }
 function problem(k){
