@@ -1,4 +1,4 @@
-const CACHE = 'driveside-v3';
+const CACHE = 'driveside-v4';
 const FILES = ['./','index.html','style.css','app.js','routes.js','leaflet.js','leaflet.css','apple-touch-icon.png','icon-192.png','icon-512.png','manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

@@ -40,6 +40,15 @@ const $ = s => document.querySelector(s);
 function toast(msg){ const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2600); }
 function buzz(){ try { navigator.vibrate && navigator.vibrate(60); } catch {} }
 
+const code = () => S.code || '4821';
+let audio;
+function chime(){
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
+    [880,1175].forEach((f,i) => { const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + i*.13; o.frequency.value = f; g.gain.setValueAtTime(.12, at); g.gain.exponentialRampToValueAtTime(.001, at+.25); o.connect(g).connect(audio.destination); o.start(at); o.stop(at+.26); });
+  } catch {}
+}
+const codeCard = () => `<div class="code"><div><b>${t('Arrival code','Código de llegada')}</b><span>${t('Ask your mechanic to say it before you hand over keys.','Pídele al mecánico que lo diga antes de dar las llaves.')}</span></div><strong>${code()}</strong></div>`;
 const mech = () => MECHS[S.turn];
 const initials = n => n.split(' ').map(w => w[0]).join('');
 const where = () => S.custom ? t('My location','Mi ubicación') : S.place;
@@ -65,7 +74,7 @@ const progress = () => S.step === 'onway' ? Math.min(.96, (Date.now()-S.tripStar
 const etaLeft = () => Math.max(1, Math.ceil(S.offer.eta * (1-progress())));
 const secsLeft = () => Math.max(0, Math.ceil((S.deadline-Date.now())/1000));
 
-let map, pin, van, line, shown = '';
+let map, pin, van, line, shown = '', nearby = [];
 function initMap(){
   if (!window.L) return;
   map = L.map('map', {zoomControl:false}).setView(window.ROUTES['Moreno Valley'].at, 13);
@@ -77,6 +86,10 @@ function drawMap(){
   const g = geo(), moving = ['offer','booked','onway'].includes(S.step);
   const key = JSON.stringify([g.at, S.turn, moving, tab, role]);
   pin.setLatLng(g.at);
+  const idle = S.step === 'request' || S.step === 'waiting';
+  nearby.forEach(n => n.remove()); nearby = [];
+  if (idle) nearby = [[.012,-.017],[-.01,.014],[.017,.019]].map(o => L.marker([g.at[0]+o[0], g.at[1]+o[1]], {icon:L.divIcon({className:'',html:`<div class="van small">${ic('van')}</div>`,iconSize:[26,26]}), keyboard:false, interactive:false}).addTo(map));
+  const el = pin.getElement(); if (el) el.firstChild.classList.toggle('searching', S.step === 'waiting');
   if (!moving) { if (van) { van.remove(); line.remove(); van = line = null; } }
   else {
     if (!van) {
@@ -118,15 +131,16 @@ function sheet(){
       <label class="btn alt">${ic('camera')} ${S.photo ? t('Change photo','Cambiar foto') : t('Add a photo of the problem','Agregar foto del problema')}<input type="file" accept="image/*" data-in="photo" hidden></label>
       ${S.photo ? `<img class="photo" src="${S.photo}" alt="">` : ''}` : ''}
       <button class="btn sticky" data-a="request">${t('Get help now','Pedir ayuda ahora')}</button>`;
-    case 'waiting': return `<h1>${S.turn ? t('Finding your backup','Buscando reemplazo') : t('Asking a mechanic nearby','Buscando mecánico cercano')}</h1>${track()}${handoffNote()}<div class="load"><i></i></div><div class="sub">${esc(jobText())}</div>${cancelLink()}`;
+    case 'waiting': return `<h1>${S.turn ? t('Finding your backup','Buscando reemplazo') : t('Asking a mechanic nearby','Buscando mecánico cercano')}</h1>${track()}${handoffNote()}<div class="load"><i></i></div><div class="sub">${esc(jobText())}</div>${solo(t('Demo: get the mechanic\'s reply','Demo: que conteste el mecánico'))}${cancelLink()}`;
     case 'offer': return `<h1>${t(`${mech().name} can come`,`${mech().name} puede ir`)}</h1>${track()}${whoCard(false)}<div class="big">${S.offer.eta} min</div><div class="sub">${t('estimated arrival','llegada estimada')}</div>${priceRows()}<button class="btn" data-a="book">${t('Book this time and price','Reservar')}</button><div class="sub" style="margin-top:8px">${t('If they cancel, we find the next mechanic. You approve the new time and price.','Si cancela, buscamos otro. Tú apruebas la nueva hora y precio.')}</div>${cancelLink()}`;
-    case 'booked': return `<h1>${t('Booked','Cita confirmada')}</h1>${track()}${whoCard(true)}<div class="sub">${t(`Waiting for ${mech().name} to confirm they\'re leaving.`,`Falta que ${mech().name} confirme que salió.`)}</div><div class="load"><i></i></div>${priceRows()}${cancelLink()}`;
-    case 'onway': return `<div class="big"><span id="eta">${etaLeft()}</span> min</div><h2>${t(`${mech().name} is on the way`,`${mech().name} va en camino`)}</h2>${track()}${whoCard(true)}<button class="btn alt" data-a="share">↗ ${t('Share my ETA','Compartir mi hora de llegada')}</button>${priceRows()}${cancelLink()}`;
-    case 'arrived': case 'extra': return `<h1>${t(`${mech().name} is here`,`${mech().name} ya llegó`)}</h1>${track()}${whoCard(true)}${priceRows()}${S.extra ? rows([[esc(S.extra.what), `+$${S.extra.amount} ${S.extra.ok === null ? t('waiting','pendiente') : S.extra.ok ? t('approved','aprobado') : t('declined','rechazado')}`]]) : ''}<div class="note">${t('No extra work happens unless you approve the price here.','No se hace trabajo extra sin que apruebes el precio aquí.')}</div>`;
+    case 'booked': return `<h1>${t('Booked','Cita confirmada')}</h1>${track()}${whoCard(true)}<div class="sub">${t(`Waiting for ${mech().name} to confirm they\'re leaving.`,`Falta que ${mech().name} confirme que salió.`)}</div><div class="load"><i></i></div>${codeCard()}${solo(t('Demo: mechanic leaves now','Demo: el mecánico sale ya'))}${priceRows()}${cancelLink()}`;
+    case 'onway': return `<div class="big"><span id="eta">${etaLeft()}</span> min</div><h2>${t(`${mech().name} is on the way`,`${mech().name} va en camino`)}</h2>${track()}${whoCard(true)}${codeCard()}${solo(t('Demo: skip to arrival','Demo: saltar a la llegada'))}<button class="btn alt" data-a="share">↗ ${t('Share my ETA','Compartir mi hora de llegada')}</button>${priceRows()}${cancelLink()}`;
+    case 'arrived': case 'extra': return `<h1>${t(`${mech().name} is here`,`${mech().name} ya llegó`)}</h1>${track()}${whoCard(true)}${codeCard()}${S.step === 'arrived' ? solo(t('Demo: finish the job','Demo: terminar el trabajo')) : ''}${priceRows()}${S.extra ? rows([[esc(S.extra.what), `+$${S.extra.amount} ${S.extra.ok === null ? t('waiting','pendiente') : S.extra.ok ? t('approved','aprobado') : t('declined','rechazado')}`]]) : ''}<div class="note">${t('No extra work happens unless you approve the price here.','No se hace trabajo extra sin que apruebes el precio aquí.')}</div>`;
     case 'done': return `<h1>${t('All done','Listo')}</h1>${track()}<div class="card">${receipt()}</div><h2>${t(`How was ${mech().name}?`,`¿Qué tal ${mech().name}?`)}</h2><div class="stars">${[1,2,3,4,5].map(n => `<button class="${n<=S.rating?'on':''}" data-a="rate" data-v="${n}" aria-label="${n}">★</button>`).join('')}</div><button class="btn" data-a="restart">${t('Back to home','Volver al inicio')}</button>`;
     case 'none': return `<h1>${t('No mechanic confirmed','Ningún mecánico confirmó')}</h1>${handoffNote()}<div class="note bad">${t('If you are somewhere unsafe, call 911, or call a tow truck or your roadside plan.','Si estás en peligro, llama al 911, o a una grúa o tu plan de asistencia.')}</div><button class="btn" data-a="restart">${t('Try again','Intentar de nuevo')}</button>`;
   }
 }
+const solo = label => tour ? '' : `<button class="solo" data-a="auto">${ic('play')} ${label}</button>`;
 function receipt(){
   return rows([[t('Mechanic','Mecánico'), mech().name],[t('Job','Trabajo'), esc(jobText())],[t('Agreed range','Rango acordado'), `$${S.offer.low}–$${S.offer.high}`],[t('Extra work','Trabajo extra'), !S.extra ? t('None','Nada') : S.extra.ok ? `+$${S.extra.amount}` : t('Declined','Rechazado')],[t('Payment','Pago'), t('Not connected in demo','No conectado en demo')]]);
 }
@@ -142,22 +156,24 @@ function driverPage(){
 function mechPage(){
   const head = `<div class="card"><div class="step"><div><h2>${mech().name}</h2><div class="sub">${t(...mech().ride)}</div></div><button class="btn ${S.online?'ok':'alt'}" style="width:auto;margin:0;padding:10px 16px" data-a="online">${S.online ? t('● Online','● En línea') : t('Offline','Desconectado')}</button></div></div>`;
   const earned = S.history.length;
-  const idle = msg => head + `<div class="card"><h2>${msg}</h2><div class="sub">${S.online ? t('New jobs pop up here. Send one from the driver\'s phone.','Los trabajos salen aquí. Manda uno desde el teléfono del conductor.') : t('Go online to get jobs.','Conéctate para recibir trabajos.')}</div></div><div class="card">${rows([[t('Jobs finished on this device','Trabajos terminados'), earned]])}</div>`;
+  const money = S.history.reduce((a,h) => a + (parseInt(String(h.price).replace('$',''),10) || 0), 0);
+  const idle = msg => head + `<div class="card"><h2>${msg}</h2><div class="sub">${S.online ? t('New jobs pop up here. Send one from the driver\'s phone.','Los trabajos salen aquí. Manda uno desde el teléfono del conductor.') : t('Go online to get jobs.','Conéctate para recibir trabajos.')}</div></div><div class="stats"><div class="card"><b>${earned}</b><span>${t('Jobs done','Trabajos')}</span></div><div class="card"><b>$${money}+</b><span>${t('Booked (sample)','Reservado (ejemplo)')}</span></div></div>`;
   if (['request','none'].includes(S.step)) return idle(S.online ? t('Waiting for jobs','Esperando trabajos') : t('You\'re offline','Estás desconectado'));
   if (S.step === 'done') return idle(t('Job finished','Trabajo terminado'));
   const job = `<div class="card"><div class="label" style="margin-top:0">${S.step === 'waiting' ? t('New job','Trabajo nuevo') : t('Current job','Trabajo actual')} · ${geo().miles} mi</div><h2>${esc(jobText())}</h2>${S.road ? `<div class="note bad">${t('Driver is on a roadside or freeway.','El conductor está en la orilla o freeway.')}</div>` : ''}${S.photo ? `<img class="photo" src="${S.photo}" alt="">` : ''}</div>`;
   const msg = `<button class="btn alt" data-a="mchat">${ic('chat')} ${t('Message driver','Mensaje al conductor')}${S.unread.m ? ' •' : ''}</button>`;
   const quit = `<button class="link" data-a="mcancel">${t('Cancel on this driver','Cancelar este trabajo')}</button>`;
-  const clock = label => `<div class="note">${label} <b><span id="secs">${secsLeft()}</span> s</b> ${t('(shortened for the demo)','(corto para la demo)')}</div>`;
+  const clock = label => `<div class="timer"><i id="bar" style="width:${Math.min(100, secsLeft()/WAIT_MS*100000)}%"></i></div><div class="note">${label} <b><span id="secs">${secsLeft()}</span> s</b> ${t('(shortened for the demo)','(corto para la demo)')}</div>`;
   if (S.step === 'waiting') {
     if (!draft || draft.turn !== S.turn) draft = {turn:S.turn, eta:mech().eta, low:mech().low, high:mech().high};
     const ctl = (l,k,v) => `<div class="step"><span>${l}</span><div class="ctl"><button class="round" data-a="adj" data-v="${k},-" aria-label="${l} −">−</button>${v}<button class="round" data-a="adj" data-v="${k},+" aria-label="${l} +">+</button></div></div>`;
     return head + job + `<div class="card">${ctl(t('I can be there in','Llego en'),'eta',draft.eta+' min')}${ctl(t('Low price','Precio bajo'),'low','$'+draft.low)}${ctl(t('High price','Precio alto'),'high','$'+draft.high)}<button class="btn" data-a="offer">${t('Send offer','Enviar oferta')}</button><button class="btn alt" data-a="pass">${t('Pass','No tomar')}</button></div>` + clock(t('Answer within','Contesta en'));
   }
   if (S.step === 'offer') return head + job + `<div class="card"><h2>${t('Offer sent','Oferta enviada')}</h2><div class="sub">${S.offer.eta} min · $${S.offer.low}–$${S.offer.high}. ${t('Waiting for the driver to book.','Esperando que reserve.')}</div><div class="load"><i></i></div></div>` + quit;
-  if (S.step === 'booked') return head + job + `<button class="btn" data-a="go">${t('I\'m on my way','Voy en camino')}</button>${msg}${clock(t('Confirm within','Confirma en'))}${quit}`;
-  if (S.step === 'onway') return head + job + `<div class="card">${rows([[t('Arriving in','Llegas en'), `<span id="meta">${etaLeft()}</span> min`]])}</div><button class="btn" data-a="arrive">${t('I\'ve arrived','Ya llegué')}</button>${!S.near && S.offer.eta > 10 ? `<button class="btn alt" data-a="near">${t('I\'m 10 minutes out','Estoy a 10 minutos')}</button>` : ''}${msg}${quit}`;
-  return head + job + `<div class="card">${priceRows()}</div>${S.step === 'extra' ? `<div class="note">${t('Waiting for the driver to approve the extra work.','Esperando aprobación.')}</div>` : `${S.extra ? '' : `<button class="btn alt" data-a="askextra">+ ${t('Found something else','Encontré algo más')}</button>`}<button class="btn" data-a="finish">${t('Finish job','Terminar trabajo')}</button>`}${msg}`;
+  const nav = `<a class="btn alt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${geo().at[0]},${geo().at[1]}">${ic('pin')} ${t('Open directions','Abrir ruta')}</a>`;
+  if (S.step === 'booked') return head + job + `<button class="btn" data-a="go">${t('I\'m on my way','Voy en camino')}</button>${nav}${msg}${clock(t('Confirm within','Confirma en'))}${quit}`;
+  if (S.step === 'onway') return head + job + `<div class="card">${rows([[t('Arriving in','Llegas en'), `<span id="meta">${etaLeft()}</span> min`]])}</div><button class="btn" data-a="arrive">${t('I\'ve arrived','Ya llegué')}</button>${nav}${!S.near && S.offer.eta > 10 ? `<button class="btn alt" data-a="near">${t('I\'m 10 minutes out','Estoy a 10 minutos')}</button>` : ''}${msg}${quit}`;
+  return head + job + `<div class="note">${t('Tell the driver your arrival code:','Dile al conductor tu código:')} <b>${code()}</b></div><div class="card">${priceRows()}</div>${S.step === 'extra' ? `<div class="note">${t('Waiting for the driver to approve the extra work.','Esperando aprobación.')}</div>` : `${S.extra ? '' : `<button class="btn alt" data-a="askextra">+ ${t('Found something else','Encontré algo más')}</button>`}<button class="btn" data-a="finish">${t('Finish job','Terminar trabajo')}</button>`}${msg}`;
 }
 
 function modal(kind, me){
@@ -166,6 +182,12 @@ function modal(kind, me){
     const quick = me === 'd' ? [t('I\'m by the front door','Estoy en la puerta'),t('It\'s the silver car','Es el carro gris')] : [t('Running 5 minutes late','Voy 5 minutos tarde'),t('Pop the hood for me','Abre el cofre')];
     return `<div><h2>${me === 'd' ? mech().name : t('Driver','Conductor')}</h2>${S.chat.map(c => `<div class="msg ${c.by===me?'me':''}">${esc(c.text)}</div>`).join('') || `<div class="sub">${t('Messages stay on this device.','Los mensajes se quedan en este aparato.')}</div>`}<div class="chips" style="margin-top:10px">${quick.map(q => `<button class="chip" data-a="quick" data-v="${esc(q)}">${q}</button>`).join('')}</div><form class="send" data-by="${me}"><input class="field" name="m" placeholder="${t('Message','Mensaje')}" autocomplete="off"><button class="btn">${t('Send','Enviar')}</button></form><button class="link" data-a="close">${t('Close','Cerrar')}</button></div>`;
   }
+  if (kind === 'why') return `<div><h2>${t('Why Driveside','Por qué Driveside')}</h2>${[
+    [t('Someone actually shows up','Sí llega alguien'), t('If a mechanic bails, the job moves to the next one.','Si uno cancela, el trabajo pasa al siguiente.')],
+    [t('Price before you book','Precio antes de reservar'), t('Time and price range up front, no account needed.','Hora y rango de precio, sin cuenta.')],
+    [t('No surprise charges','Sin sorpresas'), t('Extra work only happens if the driver approves it.','El trabajo extra solo con tu aprobación.')],
+    [t('English and Spanish','Inglés y español'), t('One tap switches the whole app.','Un toque cambia toda la app.')]
+  ].map((w,n) => `<div class="why"><i>${n+1}</i><div><b>${w[0]}</b><span>${w[1]}</span></div></div>`).join('')}<button class="btn" data-a="close">${t('Try it yourself','Pruébala')}</button></div>`;
   if (kind === 'ask') return `<div><h2>${t('Extra work','Trabajo extra')}</h2><form data-extra><div class="label">${t('What did you find?','¿Qué encontraste?')}</div><input class="field" name="what" value="${t('Corroded battery cable','Cable de batería corroído')}" required maxlength="80"><div class="label">${t('Extra price ($)','Precio extra ($)')}</div><input class="field" name="amt" type="number" min="1" max="5000" value="60" required><button class="btn">${t('Ask driver to approve','Pedir aprobación')}</button></form><button class="link" data-a="close">${t('Close','Cerrar')}</button></div>`;
   if (kind === 'approve') return `<div><h2>${t('Approve extra work?','¿Aprobar trabajo extra?')}</h2><div class="sub">${mech().name}: ${esc(S.extra.what)}</div><div class="big">+$${S.extra.amount}</div><button class="btn" data-a="extra" data-v="1">${t('Approve','Aprobar')}</button><button class="btn alt" data-a="extra" data-v="0">${t('No, only the original job','No, solo el trabajo original')}</button></div>`;
   if (kind === 'install') {
@@ -202,7 +224,7 @@ function render(){
 }
 
 function nextMech(why){
-  buzz(); dModal = mModal = null;
+  buzz(); chime(); dModal = mModal = null;
   const failed = {who:S.turn, why};
   if (S.turn + 1 >= MECHS.length) return set({step:'none', failed});
   set({step:'waiting', turn:S.turn+1, failed, offer:null, near:false, chat:[], unread:{d:0,m:0}, deadline:Date.now()+WAIT_MS});
@@ -236,7 +258,7 @@ const STORY = [
   [() => actions.finish(), 'driver', 'Done. Now try it yourself.', 'Listo. Ahora pruébalo tú.', 4000]
 ];
 function runTour(i){
-  if (i >= STORY.length) return stopTour(false);
+  if (i >= STORY.length) { stopTour(true); dModal = 'why'; return render(); }
   const [act, who, en, es, ms] = STORY[i];
   tour = {i, caption:t(en, es)}; role = who; act(); render();
   tour.timer = setTimeout(() => runTour(i+1), ms);
@@ -247,6 +269,12 @@ function stopTour(reset){
   if (reset) { dModal = mModal = null; set(fresh()); } else render();
 }
 const actions = {
+  auto: () => {
+    if (S.step === 'waiting') { if (!draft || draft.turn !== S.turn) draft = {turn:S.turn, eta:mech().eta, low:mech().low, high:mech().high}; actions.offer(); }
+    else if (S.step === 'booked') actions.go();
+    else if (S.step === 'onway') actions.arrive();
+    else if (S.step === 'arrived') actions.finish();
+  },
   tour: () => { S.historyBefore = S.history.slice(); S.online = true; runTour(0); },
   stoptour: () => stopTour(true),
   more: () => { more = !more; render(); },
@@ -260,14 +288,14 @@ const actions = {
     toast(t('Finding you…','Buscando…'));
     navigator.geolocation.getCurrentPosition(p => set({custom:[p.coords.latitude, p.coords.longitude]}), () => toast(t('Couldn\'t get your location. Pick a city.','No pudimos ubicarte. Elige ciudad.')), {timeout:10000});
   },
-  request: () => { buzz(); set({step:'waiting', turn:0, failed:null, offer:null, extra:null, chat:[], rating:0, near:false, unread:{d:0,m:0}, deadline:Date.now()+WAIT_MS}); if (!S.online) toast(t('The mechanic is offline. Set them online.','El mecánico está desconectado.')); },
+  request: () => { buzz(); set({code:String(1000 + Math.floor(Math.random()*9000)), step:'waiting', turn:0, failed:null, offer:null, extra:null, chat:[], rating:0, near:false, unread:{d:0,m:0}, deadline:Date.now()+WAIT_MS}); if (!S.online) toast(t('The mechanic is offline. Set them online.','El mecánico está desconectado.')); },
   adj: v => { const [k,s] = v.split(','), by = s === '+' ? 1 : -1; const stepBy = k === 'eta' ? 5 : 10; draft[k] = Math.max(k === 'eta' ? 5 : 40, Math.min(k === 'eta' ? 180 : 2000, draft[k] + by*stepBy)); if (draft.high < draft.low) { if (k === 'low') draft.high = draft.low; else draft.low = draft.high; } render(); },
-  offer: () => { buzz(); set({step:'offer', failed:null, offer:{eta:draft.eta, low:draft.low, high:draft.high}}); },
+  offer: () => { buzz(); chime(); set({step:'offer', failed:null, offer:{eta:draft.eta, low:draft.low, high:draft.high}}); },
   pass: () => nextMech('passed'),
   book: () => { buzz(); set({step:'booked', deadline:Date.now()+WAIT_MS}); },
-  go: () => { buzz(); set({step:'onway', tripStart:Date.now()}); },
+  go: () => { buzz(); chime(); set({step:'onway', tripStart:Date.now()}); },
   near: () => { set({near:true, tripStart:Date.now() - TRIP_MS*(1 - 10/S.offer.eta)}); toast(t('Driver told: 10 minutes out','Conductor avisado: 10 minutos')); },
-  arrive: () => { buzz(); set({step:'arrived'}); },
+  arrive: () => { buzz(); chime(); set({step:'arrived'}); },
   mcancel: () => nextMech('cancelled'),
   askextra: () => { mModal = 'ask'; render(); },
   extra: v => { S.extra.ok = v === '1'; set({step:'arrived'}); },
@@ -305,6 +333,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent 
 setInterval(() => {
   if ((S.step === 'waiting' || S.step === 'booked') && Date.now() > S.deadline) return nextMech('silent');
   const s = $('#secs'); if (s) s.textContent = secsLeft();
+  const bar = $('#bar'); if (bar) bar.style.width = Math.min(100, secsLeft()/WAIT_MS*100000) + '%';
   if (S.step === 'onway') { for (const id of ['#eta','#meta']) { const el = $(id); if (el) el.textContent = etaLeft(); } }
 }, 500);
 initMap(); render();

@@ -122,3 +122,21 @@ body.touring #toast{display:none}
 #splash b{font-size:30px;letter-spacing:-.02em}
 #splash span{font-weight:600;opacity:.9}
 @keyframes gone{to{opacity:0;visibility:hidden}}
+.code{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1.5px dashed var(--amber);background:#fffaf0;border-radius:14px;padding:10px 12px;margin:8px 0}
+.code b{display:block;font-size:13px}.code span{display:block;font-size:12px;color:var(--mute)}
+.code strong{font-size:26px;letter-spacing:.12em}
+.solo{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;border:1.5px solid var(--ink);border-radius:12px;padding:10px;font-weight:700;font-size:13px;margin:10px 0}
+.solo .ic{width:11px;height:11px;fill:currentColor}
+a.btn{text-decoration:none}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stats b{display:block;font-size:26px;letter-spacing:-.02em}.stats span{font-size:12px;color:var(--mute);font-weight:600}
+.timer{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-bottom:-4px}
+.timer i{display:block;height:100%;background:var(--amber);transition:width .5s linear}
+.van.small{width:26px;height:26px;border-width:2px;opacity:.85}
+.van.small .ic{width:14px;height:14px}
+.pin.searching{position:relative}
+.pin.searching::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:3px solid var(--red);animation:ping 1.4s ease-out infinite}
+@keyframes ping{from{transform:scale(1);opacity:.9}to{transform:scale(5.500);opacity:0}}
+.why{display:flex;gap:12px;margin-top:14px}
+.why i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--red);color:#fff;font-style:normal;font-weight:800;display:grid;place-items:center}
+.why b{display:block}.why span{font-size:13px;color:var(--mute)}
