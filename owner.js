@@ -248,7 +248,7 @@ const TABS=[['leads','CRM',leadsTab],['follow','Follow up',followTab],['design',
 function render(){
  const y=scrollY,q=B().leads.filter(due).length;
  if(DEMO){
-  app.replaceChildren(h('header',{class:'top'},h('div',{class:'row between'},h('b',{},C().name+' owner view'),h('a',{class:'button',href:'./?b='+DEMO},'Booking page')),h('div',{class:'muted'},'Demo. Leads marked sample are made up. Everything stays on this device.'),
+  app.replaceChildren(h('header',{class:'top'},h('div',{class:'row between'},h('b',{},C().name+' owner view'),h('a',{class:'button',href:'./?b='+DEMO},'Booking page')),h('div',{class:'muted'},'Preview by Link Systems, not the official site. Leads marked sample are made up. Nothing here is sent to the business and everything stays on this device.'),
    h('nav',{},[['leads','CRM'],['follow','Follow up']].map(([k,label])=>btn(label+(k==='follow'&&q?' ('+q+')':''),()=>{tab=k;render();scrollTo(0,0)},'chip'+(tab===k?' on':''))))),h('main',{},tab==='follow'?followTab()[0]:leadsTab()));
   scrollTo(0,y);return;
  }

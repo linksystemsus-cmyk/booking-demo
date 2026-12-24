@@ -68,10 +68,12 @@ function question(q){
 }
 function photoField(){
  const note=h('small',{},sel.photos?sel.photos+' photo(s) picked':'');
+ if(shared)return h('label',{},h('span',{},cfg.site.photo),h('input',{type:'file',disabled:true}),h('small',{},'Photo upload is turned off in this preview.'));
  return h('label',{},h('span',{},cfg.site.photo),h('input',{type:'file',accept:'image/*',multiple:true,onchange:e=>{sel.photos=e.target.files.length;note.textContent=sel.photos+' photo(s) picked'}}),note);
 }
 function details(){
  return h('div',{class:'fields'},field(T(cfg,'name')+' *','name','text',true,null,'name'),field(T(cfg,'phone')+' *','phone','tel',true,null,'tel'),field(T(cfg,'email'),'email','email',false,null,'email'),field(T(cfg,'instagram'),'ig','text'),cfg.questions.map(question),isQuote()&&cfg.site.photo&&photoField(),field(T(cfg,'notes'),'notes','long'),
+  shared&&h('p',{class:'preview-note'},'Preview only. This form does not send anything to the business, so use made-up details.'),
   h('div',{class:'summary'},h('div',{},chosen().map(s=>s.name).join(', ')),!isQuote()&&h('div',{},niceDate(sel.date)+' at '+niceTime(sel.time))));
 }
 function problem(k){
@@ -104,11 +106,11 @@ function submit(){
 }
 function render(){
  const y=scrollY,all=steps();step=Math.min(step,all.length-1);const k=all[step];
- const head=h('header',{},cfg.showDemo&&T(cfg,'demoLabel')&&h('div',{class:'demo'},T(cfg,'demoLabel')),
+ const head=h('header',{},shared?h('div',{class:'preview-note'},h('b',{},'Preview by Link Systems, not the official site.'),' Nothing you enter here is sent to the business.'):cfg.showDemo&&T(cfg,'demoLabel')&&h('div',{class:'demo'},T(cfg,'demoLabel')),
   h('div',{class:'brand'},cfg.logo&&h('img',{src:cfg.logo,alt:''}),h('span',{},cfg.name)),h('h1',{},T(cfg,'tagline')),h('p',{},T(cfg,'intro')));
  let body,bar=null;
- if(done)body=h('section',{class:'done'},h('h2',{},T(cfg,'doneTitle')),h('p',{},T(cfg,'doneBody')),!isQuote()&&[h('p',{},niceDate(sel.date)+' at '+niceTime(sel.time)+' ('+T(cfg,'waiting')+')'),!noPrices()&&[h('p',{},T(cfg,'estimate')+': '+estimate(cfg,sel)),h('p',{class:'muted'},T(cfg,'estimateNote'))]],
-  preview?h('p',{class:'muted'},'Preview only. Nothing was saved.'):shared&&h('p',{class:'muted'},'This is a demo. The request stays on this device and is not sent to anyone.'),
+ if(done)body=h('section',{class:'done'},h('h2',{},shared?'Preview only: nothing was sent':T(cfg,'doneTitle')),h('p',{},shared?cfg.name+' did not receive this. It shows how a request would look.':T(cfg,'doneBody')),!isQuote()&&[h('p',{},niceDate(sel.date)+' at '+niceTime(sel.time)+' ('+T(cfg,'waiting')+')'),!noPrices()&&[h('p',{},T(cfg,'estimate')+': '+estimate(cfg,sel)),h('p',{class:'muted'},T(cfg,'estimateNote'))]],
+  preview?h('p',{class:'muted'},'Preview only. Nothing was saved.'):shared&&h('p',{class:'muted'},'The test request stays on this device.'),
   h('button',{class:'primary',onclick:()=>{reset();render()}},T(cfg,'again')));
  else{
   const content={service:serviceBoxes,size:()=>h('div',{class:'grid'},cfg.sizes.map(z=>{const prices=chosen().map(s=>money(svcPrice(cfg,s,z.id))&&(chosen().length>1?s.name+' ':'')+money(svcPrice(cfg,s,z.id))).filter(Boolean).join(', ');const b=card(sel.size===z.id,()=>{sel.size=z.id;error='';render()},z.name,'',prices);b.style.gridColumn='span 3';return b})),
@@ -119,7 +121,7 @@ function render(){
    h('div',{class:'progress'},all.map((_,i)=>h('i',{class:i<=step?'on':''}))),h('h2',{},T(cfg,title)),content(),
    error&&h('p',{class:'error',role:'alert'},error),
    h('div',{class:'bar'},!isQuote()&&!noPrices()&&h('div',{class:'est'},h('small',{},T(cfg,'estimate')),h('b',{},estimate(cfg,sel)),h('small',{},T(cfg,'estimateNote'))),
-    h('div',{class:'row'},step>0&&h('button',{type:'button',class:'ghost',onclick:()=>{step--;error='';render()}},T(cfg,'back')),h('button',{type:'submit',class:'primary'},T(cfg,k==='details'?'request':'next')))));
+    h('div',{class:'row'},step>0&&h('button',{type:'button',class:'ghost',onclick:()=>{step--;error='';render()}},T(cfg,'back')),h('button',{type:'submit',class:'primary'},k==='details'&&shared?'Try it (nothing is sent)':T(cfg,k==='details'?'request':'next')))));
   body=form;
  }
  app.replaceChildren(head,...(cfg.site?[actions(),...(cfg.site.book?[]:[h('div',{id:'book'},body)]),sections()]:[body]),h('footer',{},T(cfg,'footer'),demo&&shared&&cfg.ownerLink&&h('p',{},h('a',{class:'button',href:'owner.html?demo='+demo},T(cfg,'ownerView')))));scrollTo(0,y);
