@@ -28,7 +28,7 @@ let error='';
 const toForm=()=>cfg.site?document.getElementById('book').scrollIntoView():scrollTo(0,0);
 function actions(){
  const x=cfg.site,tel=x.phone.replace(/[^\d+]/g,'');
- return h('div',{class:'hero'},x.badge&&h('p',{class:'badge'},x.badge),h('div',{class:'row'},h('button',{type:'button',class:'primary',onclick:toForm},x.cta||'Book online'),tel&&h('a',{class:'button',href:'tel:'+tel},'Call '+x.phone)));
+ return h('div',{class:'hero'},x.badge&&h('p',{class:'badge'},x.badge),h('div',{class:'row'},x.book?h('a',{class:'button primary',href:x.book,target:'_blank',rel:'noopener'},x.cta||'Book online'):h('button',{type:'button',class:'primary',onclick:toForm},x.cta||'Book online'),tel&&h('a',{class:'button',href:'tel:'+tel},'Call '+x.phone)));
 }
 function sections(){
  const x=cfg.site;
@@ -122,7 +122,7 @@ function render(){
     h('div',{class:'row'},step>0&&h('button',{type:'button',class:'ghost',onclick:()=>{step--;error='';render()}},T(cfg,'back')),h('button',{type:'submit',class:'primary'},T(cfg,k==='details'?'request':'next')))));
   body=form;
  }
- app.replaceChildren(head,...(cfg.site?[actions(),h('div',{id:'book'},body),sections()]:[body]),h('footer',{},T(cfg,'footer'),demo&&shared&&cfg.ownerLink&&h('p',{},h('a',{class:'button',href:'owner.html?demo='+demo},T(cfg,'ownerView')))));scrollTo(0,y);
+ app.replaceChildren(head,...(cfg.site?[actions(),...(cfg.site.book?[]:[h('div',{id:'book'},body)]),sections()]:[body]),h('footer',{},T(cfg,'footer'),demo&&shared&&cfg.ownerLink&&h('p',{},h('a',{class:'button',href:'owner.html?demo='+demo},T(cfg,'ownerView')))));scrollTo(0,y);
 }
 refresh();reset();render();
 addEventListener('storage',()=>{if(!shared&&!done){refresh();render()}});
