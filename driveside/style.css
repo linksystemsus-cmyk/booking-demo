@@ -157,3 +157,10 @@ body[data-svc=detail] .msg.me,body[data-svc=tint] .msg.me{background:var(--red)}
 .pro b{display:block;font-size:14px}.pro span{display:block;font-size:12px;color:var(--mute)}
 .pro .from{text-align:right}
 body[data-svc=detail] .who .avatar,body[data-svc=tint] .who .avatar{background:var(--red)}
+
+.waitlist-cta{display:flex;justify-content:center;padding:4px 12px 6px;background:#1b1d22}
+.waitlist-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:6px 14px;border:1.5px solid #c81e2c;border-radius:999px;background:#24181a;color:#fff;text-decoration:none;font-size:13px;font-weight:800;line-height:1}
+.waitlist-link:hover{background:#c81e2c;color:#fff}
+.waitlist-link:focus-visible{outline:2px solid #ffb021;outline-offset:2px}
+.waitlist-link .road-mark{width:16px;height:18px;flex:none}
+@media (min-width:860px){#stage{height:calc(100dvh - 46px)}}
