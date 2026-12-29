@@ -81,6 +81,11 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:12.5px;paddi
 .demo-link:hover{background:rgba(214,32,28,.16);border-color:#ec2a25;transform:translateY(-1px)}
 .demo-link:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 .demo-link .road-mark{width:20px;height:22px;flex:none}
+
+select.in{display:block;width:100%;margin-top:6px;background:#0f1116;border:1.5px solid var(--line);border-radius:12px;color:#fff;font:inherit;font-size:16px;padding:13px 14px;outline:0}
+select.in:focus{border-color:var(--amber)}
+select.in[aria-invalid=true]{border-color:#ff6b66}
+.req{color:var(--amber)}
 </style>
 </head>
 <body>
@@ -108,6 +113,20 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:12.5px;paddi
         <label class="opt"><input type="radio" name="role" value="driver" checked><span>I need a pro</span></label>
         <label class="opt"><input type="radio" name="role" value="pro"><span>I am a mobile pro</span></label>
       </fieldset>
+      <div id="pro-fields" hidden>
+        <label class="f">What's your field? <span class="req" aria-hidden="true">*</span>
+          <select class="in" id="pro-field" name="field" aria-required="false">
+            <option value="" selected disabled>Choose your field</option>
+            <option value="Mechanic">Mechanic</option>
+            <option value="Detailing">Detailing</option>
+            <option value="Window tint">Window tint</option>
+            <option value="Other">Other</option>
+          </select>
+        </label>
+        <label class="f" id="other-field-wrap" hidden>Tell us your field <span class="req" aria-hidden="true">*</span>
+          <input class="in" id="other-field" name="other" maxlength="80" autocomplete="off" placeholder="Type your field" aria-required="false">
+        </label>
+      </div>
       <label class="f">Name<input class="in" name="name" autocomplete="name" maxlength="80" placeholder="Your name"></label>
       <label class="f">Email or phone<input class="in" name="contact" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="you@email.com or (555) 555-5555"></label>
       <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -146,21 +165,62 @@ if(/[?&]pro\b/.test(location.search)){form.role.value='pro';go.textContent=label
 function bad(el,msg){el.setAttribute('aria-invalid','true');err.textContent=msg;el.focus()}
 form.addEventListener('submit',function(e){
   e.preventDefault();
-  var n=form.elements['name'],c=form.elements.contact,name=n.value.trim(),contact=c.value.trim(),role=form.role.value;
+  var n=form.elements['name'],c=form.elements.contact,displayName=n.value.trim(),contact=c.value.trim(),role=form.role.value;
   var email=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact),digits=contact.replace(/\D/g,''),phone=/^\+?[\d\s().-]+$/.test(contact)&&digits.length>=10&&digits.length<=15;
-  if(!name)return bad(n,'Add your name.');
+  if(!displayName)return bad(n,'Add your name.');
   if(!email&&!phone)return bad(c,'Enter a valid email, or a phone number with area code.');
+  var fieldSuffix='';
+  if(role==='pro'){
+    var fieldChoice=form.elements.field.value;
+    if(!fieldChoice)return bad(form.elements.field,'Choose your field.');
+    fieldSuffix=fieldChoice==='Other'?'Other: '+form.elements.other.value.trim():fieldChoice;
+    if(fieldChoice==='Other'&&!form.elements.other.value.trim())return bad(form.elements.other,'Type your field.');
+  }
+  var storedName=role==='pro'?displayName+' - '+fieldSuffix:displayName;
+  if(storedName.length>80)return bad(n,'Name plus field must be 80 characters or fewer.');
   go.disabled=true;go.textContent='Joining...';err.textContent='';
   var ctl=window.AbortController?new AbortController():null,t=setTimeout(function(){ctl&&ctl.abort()},20000);
-  fetch(ENDPOINT,{method:'POST',body:new URLSearchParams({role:role,name:name,contact:contact,website:form.elements.website.value}),signal:ctl?ctl.signal:undefined})
+  fetch(ENDPOINT,{method:'POST',body:new URLSearchParams({role:role,name:storedName,contact:contact,website:form.elements.website.value}),signal:ctl?ctl.signal:undefined})
     .then(function(r){return r.json()}).then(function(r){
       if(!r.ok)throw 0;
-      $('doneText').textContent=role==='pro'?"Thanks, "+name+". You're on the mobile pro list. We'll be in touch about the launch.":"Thanks, "+name+". We'll let you know about the launch.";
+      $('doneText').textContent=role==='pro'?"Thanks, "+displayName+". You're on the mobile pro list. We'll be in touch about the launch.":"Thanks, "+displayName+". We'll let you know about the launch.";
       form.hidden=true;$('done').hidden=false;$('done').focus({preventScroll:true});$('join').scrollIntoView({block:'nearest'});
     }).catch(function(){err.textContent="That didn't go through. Check your connection and try again."})
     .then(function(){clearTimeout(t);go.disabled=false;go.textContent=label()});
 });
 $('again').onclick=function(){form.reset();go.textContent=label();$('done').hidden=true;form.hidden=false};
+</script>
+
+<script>
+(function(){
+  var form=document.getElementById('form');
+  var section=document.getElementById('pro-fields');
+  var field=form.elements.field;
+  var otherWrap=document.getElementById('other-field-wrap');
+  var other=form.elements.other;
+  var err=document.getElementById('err');
+  function syncProFields(){
+    var isPro=form.role.value==='pro';
+    section.hidden=!isPro;
+    field.required=isPro;
+    field.setAttribute('aria-required',isPro?'true':'false');
+    var isOther=isPro&&field.value==='Other';
+    otherWrap.hidden=!isOther;
+    other.required=isOther;
+    other.setAttribute('aria-required',isOther?'true':'false');
+    if(!isPro){field.value='';other.value=''}
+    else if(!isOther){other.value=''}
+  }
+  form.addEventListener('change',function(e){
+    if(e.target.name==='role'||e.target.name==='field'){
+      e.target.removeAttribute('aria-invalid');
+      err.textContent='';
+      syncProFields();
+    }
+  });
+  form.addEventListener('reset',function(){window.setTimeout(syncProFields,0)});
+  syncProFields();
+})();
 </script>
 </body>
 </html>
