@@ -129,6 +129,7 @@ select.in[aria-invalid=true]{border-color:#ff6b66}
         </label>
       </div>
       <label class="f">Name<input class="in" name="name" autocomplete="name" maxlength="80" placeholder="Your name"></label>
+      <label class="f" id="business-name-wrap" hidden>Business name <span class="req" aria-hidden="true">*</span><input class="in" id="business-name" name="businessName" type="text" autocomplete="organization" maxlength="120" placeholder="Your business name" required disabled></label>
       <label class="f">Email or phone<input class="in" name="contact" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="you@email.com or (555) 555-5555"></label>
       <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <p class="err" id="err" role="alert"></p>
@@ -170,8 +171,11 @@ form.addEventListener('submit',function(e){
   var email=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact),digits=contact.replace(/\D/g,''),phone=/^\+?[\d\s().-]+$/.test(contact)&&digits.length>=10&&digits.length<=15;
   if(!displayName)return bad(n,'Add your name.');
   if(!email&&!phone)return bad(c,'Enter a valid email, or a phone number with area code.');
-  var fieldSuffix='';
+  var fieldSuffix='',business=form.elements.businessName,businessName='';
   if(role==='pro'){
+    businessName=business.value.trim();
+    if(!businessName)return bad(business,'Add your business name.');
+    if(businessName.length>120)return bad(business,'Business name must be 120 characters or fewer.');
     var fieldChoice=form.elements.field.value;
     if(!fieldChoice)return bad(form.elements.field,'Choose your field.');
     fieldSuffix=fieldChoice==='Other'?'Other: '+form.elements.other.value.trim():fieldChoice;
@@ -181,7 +185,7 @@ form.addEventListener('submit',function(e){
   if(storedName.length>80)return bad(n,'Name plus field must be 80 characters or fewer.');
   go.disabled=true;go.textContent='Joining...';err.textContent='';
   var ctl=window.AbortController?new AbortController():null,t=setTimeout(function(){ctl&&ctl.abort()},20000);
-  fetch(ENDPOINT,{method:'POST',body:new URLSearchParams({role:role,name:storedName,contact:contact,website:form.elements.website.value}),signal:ctl?ctl.signal:undefined})
+  fetch(ENDPOINT,{method:'POST',body:new URLSearchParams({role:role,name:storedName,contact:contact,businessName:businessName,website:form.elements.website.value}),signal:ctl?ctl.signal:undefined})
     .then(function(r){return r.json()}).then(function(r){
       if(!r.ok)throw 0;
       $('doneText').textContent=role==='pro'?"Thanks, "+displayName+". You're on the mobile pro list. We'll be in touch about the launch.":"Thanks, "+displayName+". We'll let you know about the launch.";
@@ -199,10 +203,16 @@ $('again').onclick=function(){form.reset();go.textContent=label();$('done').hidd
   var field=form.elements.field;
   var otherWrap=document.getElementById('other-field-wrap');
   var other=form.elements.other;
+  var businessWrap=document.getElementById('business-name-wrap');
+  var business=form.elements.businessName;
   var err=document.getElementById('err');
   function syncProFields(){
     var isPro=form.role.value==='pro';
     section.hidden=!isPro;
+    businessWrap.hidden=!isPro;
+    business.disabled=!isPro;
+    business.required=isPro;
+    if(!isPro)business.removeAttribute('aria-invalid');
     field.required=isPro;
     field.setAttribute('aria-required',isPro?'true':'false');
     var isOther=isPro&&field.value==='Other';
